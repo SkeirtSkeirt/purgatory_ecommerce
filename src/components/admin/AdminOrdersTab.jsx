@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-  MagnifyingGlass, ArrowClockwise,
+  MagnifyingGlass, ArrowClockwise, ArrowCounterClockwise,
   Check, XCircle, ArrowRight
 } from '@phosphor-icons/react';
 import { formatCurrency } from '../../lib/pricing';
@@ -216,12 +216,12 @@ export default function AdminOrdersTab({
                             : 'bg-canvas text-primary border-border'
                         }`}
                       >
-                        <option value="pending">Pending</option>
-                        <option value="processing">Atelier Packed</option>
-                        <option value="shipped">In Transit</option>
-                        <option value="out_for_delivery">Out for Delivery</option>
-                        <option value="delivered">Delivered</option>
-                        <option value="refunded">Refunded</option>
+                        <option value="pending" className="bg-canvas text-primary">Pending</option>
+                        <option value="processing" className="bg-canvas text-primary">Atelier Packed</option>
+                        <option value="shipped" className="bg-canvas text-primary">In Transit</option>
+                        <option value="out_for_delivery" className="bg-canvas text-primary">Out for Delivery</option>
+                        <option value="delivered" className="bg-canvas text-primary">Delivered</option>
+                        <option value="refunded" className="bg-canvas text-primary">Refunded</option>
                       </select>
 
                       <div className="flex items-center gap-2">
@@ -388,8 +388,9 @@ export default function AdminOrdersTab({
                               Refund
                             </button>
                           ) : (
-                            <span className="text-xs font-semibold text-danger bg-danger-light px-2 py-0.5 rounded-tight border border-danger/30">
-                              Restored
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger bg-danger-light px-2.5 py-1 rounded-tight border border-danger/30">
+                              <ArrowCounterClockwise size={13} weight="bold" />
+                              <span>Restored</span>
                             </span>
                           )}
                         </div>

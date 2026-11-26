@@ -1,8 +1,39 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { CreditCard, DeviceMobile, Money, ShieldCheck, ArrowLeft, CheckCircle, User, Sparkle, Tag, X } from '@phosphor-icons/react';
+import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { CreditCard, DeviceMobile, Money, ShieldCheck, ArrowLeft, CheckCircle, User, Tag, X } from '@phosphor-icons/react';
 import { useStore } from '../context/StoreContext';
 import { formatCurrency } from '../lib/pricing';
+import { stripePromise, isStripeConfigured, STRIPE_TEST_CARDS } from '../lib/stripe';
+
+function StripeCardWidget({ onStripeReady, onCardChange }) {
+  const stripe = useStripe();
+  const elements = useElements();
+
+  useEffect(() => {
+    onStripeReady({ stripe, elements });
+  }, [stripe, elements, onStripeReady]);
+
+  return (
+    <div className="p-3 bg-canvas border border-border rounded-input">
+      <CardElement
+        onChange={onCardChange}
+        options={{
+          hidePostalCode: true,
+          style: {
+            base: {
+              fontSize: '13px',
+              color: '#0C0C0B',
+              fontFamily: 'Inter, sans-serif',
+              '::placeholder': { color: '#82807A' }
+            },
+            invalid: { color: '#C43C30' }
+          }
+        }}
+      />
+    </div>
+  );
+}
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -53,13 +84,19 @@ export default function CheckoutPage() {
 
   const [paymentMethod, setPaymentMethod] = useState('card'); // 'card' | 'gcash' | 'cod'
   const [cardData, setCardData] = useState({
-    number: '4242 4242 4242 4242',
-    expiry: '12/28',
-    cvc: '888'
+    number: STRIPE_TEST_CARDS.SUCCESS,
+    expiry: STRIPE_TEST_CARDS.EXPIRY,
+    cvc: STRIPE_TEST_CARDS.CVC
   });
   const [gcashPhone, setGcashPhone] = useState('0917-555-0192');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [stripeCardStatus, setStripeCardStatus] = useState({ complete: false, error: null });
+  const stripeRef = useRef({ stripe: null, elements: null });
+
+  const handleStripeReady = useCallback((ctx) => {
+    stripeRef.current = ctx;
+  }, []);
 
   if (cart.length === 0) {
     return (
@@ -145,12 +182,65 @@ export default function CheckoutPage() {
     setIsSubmitting(true);
 
     try {
+      let stripePaymentIntentId = null;
+
+      // Stripe Test Mode authorization for Card payments
+      if (paymentMethod === 'card') {
+        if (isStripeConfigured && stripeRef.current.stripe && stripeRef.current.elements) {
+          if (stripeCardStatus.error) {
+            throw new Error(stripeCardStatus.error);
+          }
+          if (!stripeCardStatus.complete) {
+            throw new Error('Please enter complete test card details.');
+          }
+
+          const intentRes = await fetch('/api/create-payment-intent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              amount: grandTotal,
+              currency: 'php',
+              customerEmail: formData.email,
+              orderMeta: { customerName: formData.name }
+            })
+          });
+
+          if (intentRes.ok) {
+            const { clientSecret, paymentIntentId } = await intentRes.json();
+            const cardElement = stripeRef.current.elements.getElement(CardElement);
+            const { error: stripeErr, paymentIntent } = await stripeRef.current.stripe.confirmCardPayment(clientSecret, {
+              payment_method: {
+                card: cardElement,
+                billing_details: { name: formData.name, email: formData.email }
+              }
+            });
+            if (stripeErr) {
+              throw new Error(stripeErr.message || 'Stripe test payment failed.');
+            }
+            stripePaymentIntentId = paymentIntent?.id || paymentIntentId || null;
+          } else if (intentRes.status !== 404) {
+            const errBody = await intentRes.json().catch(() => ({}));
+            throw new Error(errBody.error || 'Unable to initialize Stripe Test Payment.');
+          }
+        } else {
+          // Local Stripe Test Card validation fallback when VITE_STRIPE_PUBLISHABLE_KEY is not set
+          const cleanNumber = cardData.number.replace(/\s+/g, '');
+          if (cleanNumber === STRIPE_TEST_CARDS.DECLINED.replace(/\s+/g, '')) {
+            throw new Error('Your card was declined (Stripe Test Mode simulation).');
+          }
+          if (cleanNumber.length < 12 || !cardData.expiry.trim() || cardData.cvc.trim().length < 3) {
+            throw new Error('Please enter valid test card details (e.g. 4242 4242 4242 4242).');
+          }
+        }
+      }
+
       const fullAddress = `${formData.address}, ${formData.city}, ${formData.postalCode}, ${formData.country}`;
       const newOrder = await placeOrder({
         customerName: formData.name,
         customerEmail: formData.email,
         shippingAddress: fullAddress,
-        paymentMethod: paymentMethod
+        paymentMethod: paymentMethod,
+        stripePaymentIntentId
       });
 
       // Brief delay for tactile feedback
@@ -180,32 +270,8 @@ export default function CheckoutPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
         {/* Left Column: Checkout Form */}
         <div className="lg:col-span-7">
-          {/* Client Authentication Status Banner */}
-          {currentUser ? (
-            <div className="mb-6 p-4 bg-surface border border-border rounded-card flex items-center justify-between gap-4 text-xs">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-canvas border border-border flex items-center justify-center text-success">
-                  <CheckCircle size={18} weight="fill" />
-                </div>
-                <div>
-                  <span className="font-semibold text-primary block">
-                    Express Checkout Active
-                  </span>
-                  <span className="text-muted font-mono text-[11px]">
-                    Logged in as {currentUser.full_name} ({currentUser.email})
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsAccountDrawerOpen(true)}
-                className="text-xs font-semibold text-primary hover:text-muted underline underline-offset-2 transition-colors"
-              >
-                Edit Saved Details
-              </button>
-            </div>
-          ) : (
+          {/* Guest Checkout Prompt */}
+          {!currentUser && (
             <div className="mb-6 p-4 bg-surface border border-border rounded-card flex items-center justify-between gap-4 text-xs">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-canvas border border-border flex items-center justify-center text-muted">
@@ -224,7 +290,7 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={() => setIsAccountDrawerOpen(true)}
-                className="px-3 py-1.5 bg-primary text-canvas text-xs font-semibold uppercase tracking-wider rounded-tight hover:opacity-90 transition-opacity"
+                className="px-3 py-1.5 bg-primary text-canvas text-xs font-semibold uppercase tracking-wider rounded-tight hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Sign In
               </button>
@@ -375,39 +441,63 @@ export default function CheckoutPage() {
               <div className="mt-5 p-4 bg-surface rounded-input border border-border text-xs">
                 {paymentMethod === 'card' && (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted">Test Card Simulation</span>
-                      <span className="text-[11px] text-muted font-mono">Any future MM/YY</span>
-                    </div>
-                    <div>
-                      <label className="block text-muted mb-1">Card Number</label>
-                      <input
-                        type="text"
-                        value={cardData.number}
-                        onChange={(e) => setCardData({ ...cardData, number: e.target.value })}
-                        className="w-full px-3 py-2 bg-canvas border border-border rounded-input text-primary font-mono focus:outline-none focus:border-primary min-h-[38px]"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-muted mb-1">Expiry Date</label>
-                        <input
-                          type="text"
-                          value={cardData.expiry}
-                          onChange={(e) => setCardData({ ...cardData, expiry: e.target.value })}
-                          className="w-full px-3 py-2 bg-canvas border border-border rounded-input text-primary font-mono focus:outline-none focus:border-primary min-h-[38px]"
-                        />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-primary">Stripe Card Checkout</span>
+                        <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300 rounded-tight">
+                          Test Mode
+                        </span>
                       </div>
-                      <div>
-                        <label className="block text-muted mb-1">CVC</label>
-                        <input
-                          type="text"
-                          value={cardData.cvc}
-                          onChange={(e) => setCardData({ ...cardData, cvc: e.target.value })}
-                          className="w-full px-3 py-2 bg-canvas border border-border rounded-input text-primary font-mono focus:outline-none focus:border-primary min-h-[38px]"
-                        />
-                      </div>
+                      <span className="text-[11px] text-muted">
+                        Test Card: {STRIPE_TEST_CARDS.SUCCESS}
+                      </span>
                     </div>
+
+                    {isStripeConfigured && stripePromise ? (
+                      <Elements stripe={stripePromise}>
+                        <StripeCardWidget
+                          onStripeReady={handleStripeReady}
+                          onCardChange={(e) =>
+                            setStripeCardStatus({
+                              complete: e.complete,
+                              error: e.error?.message || null
+                            })
+                          }
+                        />
+                      </Elements>
+                    ) : (
+                      <>
+                        <div>
+                          <label className="block text-muted mb-1">Card Number</label>
+                          <input
+                            type="text"
+                            value={cardData.number}
+                            onChange={(e) => setCardData({ ...cardData, number: e.target.value })}
+                            className="w-full px-3 py-2 bg-canvas border border-border rounded-input text-primary focus:outline-none focus:border-primary min-h-[38px] tabular-nums"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-muted mb-1">Expiry Date</label>
+                            <input
+                              type="text"
+                              value={cardData.expiry}
+                              onChange={(e) => setCardData({ ...cardData, expiry: e.target.value })}
+                              className="w-full px-3 py-2 bg-canvas border border-border rounded-input text-primary focus:outline-none focus:border-primary min-h-[38px] tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-muted mb-1">CVC</label>
+                            <input
+                              type="text"
+                              value={cardData.cvc}
+                              onChange={(e) => setCardData({ ...cardData, cvc: e.target.value })}
+                              className="w-full px-3 py-2 bg-canvas border border-border rounded-input text-primary focus:outline-none focus:border-primary min-h-[38px] tabular-nums"
+                            />
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
 
@@ -431,7 +521,7 @@ export default function CheckoutPage() {
                 {paymentMethod === 'cod' && (
                   <div>
                     <p className="text-muted leading-relaxed">
-                      Pay in cash upon physical receipt at your doorstep. Please prepare the exact amount of <span className="font-semibold text-primary tabular-nums">${grandTotal.toFixed(2)}</span> for the courier.
+                      Pay in cash upon physical receipt at your doorstep. Please prepare the exact amount of <span className="font-semibold text-primary tabular-nums">{formatCurrency(grandTotal)}</span> for the courier.
                     </p>
                   </div>
                 )}

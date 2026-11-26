@@ -105,9 +105,9 @@ export default function ProductDetailPage() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14">
+      <div className="grid grid-cols-1 lg:grid-cols-12 items-start gap-8 lg:gap-14">
         {/* Left: Product Gallery */}
-        <div className="lg:col-span-7 flex flex-col-reverse sm:flex-row gap-4">
+        <div className="lg:col-span-7 flex flex-col-reverse sm:flex-row items-start gap-4">
           {/* Thumbnails */}
           {product.images?.length > 1 && (
             <div className="flex sm:flex-col gap-3 overflow-x-auto sm:overflow-visible shrink-0">
@@ -326,8 +326,8 @@ export default function ProductDetailPage() {
             </button>
           </div>
 
-          {/* 3 Upfront Specs Accordions (Material, Fit, Care) */}
-          <div className="divide-y divide-border pt-2 text-xs">
+          {/* 3 Upfront Specs Accordions (Material, Fit, Care) — permanent reserved height prevents layout shift */}
+          <div className="divide-y divide-border pt-2 text-xs lg:min-h-[260px]">
             {/* 1. Material */}
             <div className="py-3.5">
               <button

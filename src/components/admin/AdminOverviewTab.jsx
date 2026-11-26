@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  TrendUp, ShoppingBag, Warning, ArrowDownRight,
+  TrendUp, ShoppingBag, Warning, ArrowCounterClockwise,
   ArrowRight, Sparkle
 } from '@phosphor-icons/react';
 import {
@@ -167,8 +167,8 @@ export default function AdminOverviewTab({
             <span className="text-xs uppercase tracking-wider font-bold">
               Restored & Refunded
             </span>
-            <div className="w-7 h-7 rounded-tight bg-canvas border border-border flex items-center justify-center text-muted">
-              <ArrowDownRight size={14} weight="bold" />
+            <div className="w-7 h-7 rounded-tight bg-canvas border border-border flex items-center justify-center text-danger">
+              <ArrowCounterClockwise size={14} weight="bold" />
             </div>
           </div>
           <div className="mt-4">

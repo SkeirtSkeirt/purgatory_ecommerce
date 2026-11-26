@@ -15,6 +15,7 @@ export default function AdminPortalLayout() {
   // Desktop sidebar collapse (expanded vs icon-only) & mobile drawer state
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const {
     orders,
@@ -24,6 +25,11 @@ export default function AdminPortalLayout() {
   } = useStore();
 
   const handleTerminateSession = () => {
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmAdminLogout = () => {
+    setShowLogoutConfirm(false);
     sessionStorage.removeItem('purgatory_ops_session');
     navigate('/ops-portal', { replace: true });
   };
@@ -88,20 +94,20 @@ export default function AdminPortalLayout() {
   return (
     <div className="min-h-screen bg-canvas text-primary flex flex-col lg:flex-row font-sans selection:bg-primary selection:text-canvas">
       {/* 1. MOBILE TOP NAVIGATION BAR */}
-      <header className="lg:hidden sticky top-0 z-40 bg-surface/95 backdrop-blur-md text-primary border-b border-border px-4 h-14 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="lg:hidden sticky top-0 z-40 bg-canvas/95 backdrop-blur-md text-primary border-b border-border px-4 h-16 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setIsMobileOpen(true)}
-            className="p-2 rounded-tight bg-canvas border border-border text-primary hover:bg-surface active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+            className="p-2.5 rounded-tight bg-canvas border border-border text-primary hover:bg-surface active:scale-95 transition-all min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
             aria-label="Open navigation menu"
           >
-            <List size={18} weight="bold" />
+            <List size={20} weight="bold" />
           </button>
           <img
             src={brandConfig.logoName}
             alt="Purgatory"
-            className="h-5 w-auto object-contain filter invert"
+            className="h-9 w-auto object-contain filter invert"
           />
           <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider text-muted border-l border-border pl-2.5">
             Atelier Portal
@@ -112,10 +118,10 @@ export default function AdminPortalLayout() {
           <button
             type="button"
             onClick={handleTerminateSession}
-            className="px-3 py-1.5 rounded-tight text-xs font-medium text-danger bg-canvas border border-border hover:bg-danger-light transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 min-h-[44px] rounded-tight text-xs font-semibold text-danger bg-canvas border border-border hover:bg-danger-light transition-colors flex items-center gap-1.5 cursor-pointer"
             title="Logout"
           >
-            <SignOut size={14} weight="bold" />
+            <SignOut size={15} weight="bold" />
             <span>Logout</span>
           </button>
         </div>
@@ -195,7 +201,7 @@ export default function AdminPortalLayout() {
 
                       {!isCollapsed && item.badge !== null && item.badge !== undefined && (
                         <span
-                          className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${
+                          className={`ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 whitespace-nowrap ${
                             isActive ? 'bg-canvas/20 text-canvas' : item.badgeColor
                           }`}
                         >
@@ -246,27 +252,27 @@ export default function AdminPortalLayout() {
           />
 
           {/* Drawer Pane */}
-          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-surface text-primary border-r border-border p-5 flex flex-col justify-between shadow-2xl z-10 animate-in slide-in-from-left duration-200">
+          <div className="fixed inset-y-0 left-0 w-80 max-w-[85vw] bg-canvas text-primary border-r border-border p-5 flex flex-col justify-between shadow-2xl z-10 animate-in slide-in-from-left duration-200">
             <div className="space-y-6">
               {/* Header with Close */}
               <div className="flex items-center justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <img
                     src={brandConfig.logoName}
                     alt="Purgatory"
-                    className="h-5 w-auto object-contain filter invert"
+                    className="h-8 w-auto object-contain filter invert"
                   />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                    Atelier Portal
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted border-l border-border pl-2.5">
+                    Admin
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsMobileOpen(false)}
-                  className="p-1.5 rounded-tight text-muted hover:text-primary hover:bg-canvas transition-colors"
+                  className="p-2 rounded-tight text-muted hover:text-primary hover:bg-surface border border-border transition-colors cursor-pointer"
                   aria-label="Close menu"
                 >
-                  <X size={18} />
+                  <X size={18} weight="bold" />
                 </button>
               </div>
 
@@ -289,15 +295,15 @@ export default function AdminPortalLayout() {
                             : 'text-muted hover:text-primary hover:bg-canvas'
                         }`}
                       >
-                        <div className="flex items-center gap-3">
-                          <span className={isActive ? 'text-canvas' : 'text-muted'}>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={isActive ? 'text-canvas shrink-0' : 'text-muted shrink-0'}>
                             {item.icon}
                           </span>
-                          <span>{item.label}</span>
+                          <span className="truncate">{item.label}</span>
                         </div>
                         {item.badge !== null && item.badge !== undefined && (
                           <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                            className={`ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 whitespace-nowrap ${
                               isActive ? 'bg-canvas/20 text-canvas' : item.badgeColor
                             }`}
                           >
@@ -316,7 +322,7 @@ export default function AdminPortalLayout() {
               <button
                 type="button"
                 onClick={handleTerminateSession}
-                className="w-full py-2.5 bg-danger-light text-danger border border-danger/30 rounded-tight text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                className="w-full py-2.5 min-h-[44px] bg-surface hover:bg-danger-light text-danger border border-border hover:border-danger/40 rounded-tight text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <SignOut size={16} weight="bold" />
                 <span>Logout</span>
@@ -359,6 +365,38 @@ export default function AdminPortalLayout() {
           <Outlet />
         </div>
       </main>
+
+      {/* Admin Logout Confirmation Modal */}
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0C0C0B]/60 backdrop-blur-xs font-sans">
+          <div className="w-full max-w-xs bg-canvas border border-border rounded-card p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-primary">
+                Confirm Log Out
+              </h3>
+              <p className="text-xs text-muted mt-1 leading-relaxed">
+                Are you sure you want to log out of the Admin Portal?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(false)}
+                className="py-2.5 px-3 bg-surface hover:bg-canvas border border-border rounded-tight text-xs font-semibold text-primary transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmAdminLogout}
+                className="py-2.5 px-3 bg-[#C43C30] text-[#FAF9F7] hover:opacity-90 rounded-tight text-xs font-semibold uppercase tracking-wider transition-opacity cursor-pointer"
+              >
+                Log Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

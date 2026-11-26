@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Package, ArrowRight, LockKey,
-  User, CheckCircle, Warning, Clock, Truck, MapPin
+  User, CheckCircle, ArrowCounterClockwise, Clock, Truck
 } from '@phosphor-icons/react';
 import { useStore } from '../context/StoreContext';
 import { formatCurrency } from '../lib/pricing';
@@ -21,10 +21,10 @@ export default function AccountOrdersPage() {
   };
 
   const statusIcons = {
-    pending: <Clock size={14} className="text-muted" />,
-    shipped: <Truck size={14} className="text-primary" />,
-    delivered: <CheckCircle size={14} className="text-success" />,
-    refunded: <Warning size={14} className="text-danger" />
+    pending: <Clock size={14} weight="bold" className="text-muted" />,
+    shipped: <Truck size={14} weight="bold" className="text-primary" />,
+    delivered: <CheckCircle size={14} weight="bold" className="text-success" />,
+    refunded: <ArrowCounterClockwise size={14} weight="bold" className="text-danger" />
   };
 
   // 1. UNCOMMITTED / GUEST STATE: Strictly zero orders visible
@@ -132,24 +132,26 @@ export default function AccountOrdersPage() {
                     </div>
                   </div>
 
-                  {/* Shopee / SHEIN Live Location Callout */}
-                  <div className="py-2.5 px-3 bg-surface/70 border border-border/80 rounded-input flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="relative flex h-2 w-2 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                      </span>
-                      <span className="text-muted text-[11px] font-mono">Location:</span>
-                      <span className="font-semibold text-primary truncate max-w-[280px] sm:max-w-none">
-                        {tracking.currentLocation}
-                      </span>
+                  {/* Location Callout (hidden for refunded orders) */}
+                  {order.status !== 'refunded' ? (
+                    <div className="py-2.5 px-3 bg-surface/70 border border-border/80 rounded-input flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-sans">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-muted text-xs font-semibold shrink-0">Location:</span>
+                        <span className="font-semibold text-primary truncate">
+                          {tracking.currentLocation}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-muted shrink-0">
+                        <span className="font-medium">{tracking.courier}</span>
+                        <span>·</span>
+                        <span className="font-bold text-primary tabular-nums">{tracking.trackingNumber}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] font-mono text-muted">
-                      <span>{tracking.courier}</span>
-                      <span>·</span>
-                      <span className="font-bold text-primary">{tracking.trackingNumber}</span>
+                  ) : (
+                    <div className="py-2.5 px-3 bg-danger-light/50 border border-danger/20 rounded-input text-xs font-medium text-danger">
+                      Payment refunded — no active shipment.
                     </div>
-                  </div>
+                  )}
 
                   {/* Items preview & actions */}
                   <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
@@ -161,28 +163,30 @@ export default function AccountOrdersPage() {
                         </p>
                       ))}
                       {order.shipping_address && (
-                        <p className="text-[11px] text-muted/80 font-mono pt-1">
+                        <p className="text-xs text-muted/80 pt-1">
                           Destination: {order.shipping_address}
                         </p>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTrackingOrder(order)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-canvas rounded-input text-xs font-semibold uppercase tracking-wider hover:opacity-90 transition-opacity min-h-[36px]"
-                      >
-                        <Truck size={14} />
-                        <span>Live Tracking</span>
-                      </button>
+                      {order.status !== 'refunded' && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTrackingOrder(order)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-canvas rounded-input text-xs font-semibold uppercase tracking-wider hover:opacity-90 transition-opacity min-h-[36px] cursor-pointer"
+                        >
+                          <Truck size={14} weight="bold" />
+                          <span>Live Tracking</span>
+                        </button>
+                      )}
 
                       <Link
                         to={`/receipt/${order.id}`}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface hover:bg-canvas border border-border rounded-input text-xs font-semibold text-primary transition-colors min-h-[36px]"
                       >
                         <span>Receipt</span>
-                        <ArrowRight size={13} />
+                        <ArrowRight size={13} weight="bold" />
                       </Link>
                     </div>
                   </div>

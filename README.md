@@ -1,203 +1,79 @@
-# PURGATORY // FALLING FLAMES — ARCHIVAL LUXURY STREETWEAR
+# PURGATORY // FALLING FLAMES — E-Commerce Storefront & Operations Console
 
-> **Production-Ready Philippine Luxury Apparel Web App & Operations Console**  
-> Built with **React 18 + Vite + Tailwind CSS + Recharts + write-excel-file + HTML5 Canvas**  
-> Tailored for live investor/evaluator demonstrations with 100% client-side resilience and zero external database blockers.
+## Problem & Overview
 
----
+Independent apparel brands often struggle with fragmented, slow, or overly complex e-commerce tools—forcing teams to juggle separate spreadsheets for inventory, manual chat messages for order updates, and inconsistent admin dashboards that don't match the storefront experience or work reliably on mobile devices.
 
-## 1. Brand Manifesto & Anti-AI-Slop Visual System
-
-**PURGATORY (Falling Flames Collection)** is an independent luxury streetwear atelier based in Iloilo City and Metro Manila, Philippines. Engineered around raw architectural silhouettes, heavy-density 240 GSM combed cottons, cured archival screenprints, and industrial dark-minimalist aesthetics.
-
-### Color Tokens (Unified Storefront & Admin Palette)
-Strictly adheres to an organic, high-contrast, anti-AI-slop design system. Pure digital primaries (`#FFFFFF`, `#000000`, saturated blues) are forbidden:
-
-| Token | Hex Value | Application |
-| :--- | :--- | :--- |
-| **Chalk Canvas** | `#FAF9F7` | Body background, card surfaces, modal bases |
-| **Obsidian Primary** | `#0C0C0B` | Core typography, primary action buttons, active pills |
-| **Surface Neutral** | `#F5F3EE` | Secondary containers, inputs, table headers, drawer bases |
-| **Atelier Border** | `#E5E4E0` | Tight `1px` architectural borders and division lines |
-| **Flame Red** | `#C43C30` | Sale badges, markdown accents, critical stock warnings |
-| **Taupe Muted** | `#82807A` | Labels, specifications, metadata, breadcrumbs |
-| **Success Emerald** | `#2E5A44` | In-stock tags, paid indicators, live tracking beacon |
+**PURGATORY (Falling Flames Collection)** solves this with a unified, mobile-responsive **B2C online storefront and real-time operations console** built for Philippine Peso (`PHP`) retail. Customers can browse archival garments, apply single-item or storewide promotions, pay using **Stripe Test Mode**, **GCash**, or **Cash on Delivery**, download PNG receipts, and track order milestones—while administrators manage orders, refunds (synced to Stripe and inventory), stock levels, dispatch stages, analytics, and data exports from one cohesive portal.
 
 ---
 
-## 2. Core Architecture & Resilient Performance Engine
+## Key Features
 
-```
-┌────────────────────────────────────────────────────────┐
-│                   PURGATORY WEB APP                    │
-├───────────────────────────┬────────────────────────────┤
-│     BUYER STOREFRONT      │   ADMIN OPERATIONS GATE    │
-│   (Chalk Luxury Funnel)   │   (Left-Sidebar Console)   │
-├───────────────────────────┴────────────────────────────┤
-│                  SHARED CLIENT ENGINE                  │
-│  ├── MemoryCache (L1 RAM) + SessionStorage (L2 SWR)    │
-│  ├── Sliding-Window Rate Limiter (Debounce & Defense)  │
-│  ├── Deterministic Tracking Engine (Shopee/SHEIN Hub)  │
-│  └── HTML5 2x Retina Canvas PNG Receipt Generator      │
-└────────────────────────────────────────────────────────┘
-```
+### Buyer Storefront
+- **Catalogue & Search (`/catalogue`):** Category, size, price-sort, and keyword filtering with live cross-tab and cross-device sale updates.
+- **Product Detail (`/product/:slug`):** Front/back image gallery, size selector with real-time stock indicators, expandable material/fit/care specs, and flash-sale countdown badges.
+- **Per-Account Shopping Bag & Vouchers:** Slide-over cart scoped per logged-in user, automatic duplicate-size merging, and clickable **Available Vouchers** enforcing a strict **one-discount-per-item** rule.
+- **Checkout (`/checkout`):** Supports **Stripe Test Mode** (`@stripe/react-stripe-js` `<CardElement />` + `/api/create-payment-intent`), **GCash**, and **Cash on Delivery (COD)**.
+- **Receipts & Order Tracking (`/orders`, `/receipt/:id`):** Downloadable 2x Retina PNG receipts, 5-stage delivery tracker, and clean handling for refunded orders.
+- **Mobile-Responsive Navigation:** Consistent left off-canvas navigation drawer across both buyer and admin views.
 
-### High-Performance Tiered Caching (`src/lib/cache.js`)
-- **L1 RAM Cache:** In-memory LRU storage with sub-millisecond lookups for products and order tracking.
-- **L2 Persistent Session Cache:** Survives page navigations with configurable Time-To-Live (TTL).
-- **Stale-While-Revalidate (SWR):** Instantly yields cached responses while quietly updating in the background.
-- **Tag-Based Invalidation:** Adjusting product stock or markdowns automatically purges `'products'` and `'pricing'` tags across all components.
-
-### Sliding-Window Rate Limiter (`src/lib/rateLimiter.js`)
-- **Checkout Double-Click Throttle:** Prevents duplicate order placement during network or rapid click events.
-- **Coupon Brute-Force Shield:** Limits promotional voucher testing to 5 attempts per minute.
-- **Console Lockout:** Auto-throttles authentication retries.
+### Admin Operations Portal (`/ops-portal`)
+- **Authentication:** Strict email/password login (`VITE_ADMIN_EMAIL` / `VITE_ADMIN_PASSWORD` or Supabase `profiles.role = 'admin'`) with session guard and logout confirmation.
+- **Executive Overview (`?tab=overview`):** 4 interactive Recharts visualizations (*Turnover Over Time*, *Sales by Division*, *Order Status Breakdown*, *Variant Inventory Levels*) linked to 3 shared filters (Date Range, Category, Order Status).
+- **Orders & Refunds (`?tab=orders`):** Full-row clickable order ledger, mobile card layout, 1-click stage advancement, and instant refunds that restore variant stock and trigger Stripe Test Mode refunds (`/api/refund-payment-intent`).
+- **Inventory Matrix (`?tab=inventory`):** Per-size stock steppers, low-stock alerts (`5 or fewer left`), and an **Add New Garment** modal supporting device image upload and URL previews.
+- **Logistics & Dispatch (`?tab=logistics`):** 5-stage pipeline counters, courier fleet filter (`J&T Express PH`, `Flash Express`, `NinjaVan PH`), and dispatch queue.
+- **Promotions & Coupons (`?tab=promotions`):** Storewide/category flash sales (10%–90% OFF), custom voucher code manager, and per-garment markdowns with optional countdown timers (`15m`, `30m`, `1h`, `24h`).
+- **Data Export:** 1-click export of filtered order records to **XLSX**, **CSV**, **TSV**, and **XML**.
+- **Real-Time Sync:** Bidirectional updates across browser tabs and devices via Supabase Realtime Broadcast, Postgres changes, `BroadcastChannel`, and `localStorage`.
 
 ---
 
-## 3. Buyer Journey & Storefront Features
+## Tech Stack
 
-### A. Streamlined 3-Stage Luxury Funnel (`/`)
-1. **Cinematic Lookbook Hero:** High-impact "Falling Flames" campaign artwork, inverted brand crest, and liquid-light typography.
-2. **Curated Archival Garments (`#archive`):** 4:5 fashion card grid displaying authentic curated graphic tees (`img1` to `img6`), hover zoom, real-time PHP pricing, and color swatches.
-3. **Fabrication Manifesto:** Architectural atelier matrix detailing 240 GSM combed cotton specifications, cured screenprinting, and deadstock drop policies.
-
-### B. Product Detail Page (`/product/:slug`)
-- Dual-photo 4:5 gallery with front/back inspection.
-- Tactile size selector (S, M, L, XL, XXL) with automatic sold-out strikethroughs.
-- Low-stock indicator (`Only X units remaining`) for stock counts $\le 5$.
-- Expandable accordions for **Fabrication Specs**, **Silhouette Fit**, and **Garment Care**.
-- Mobile sticky checkout action bar with strict $\ge 44\text{px}$ touch targets.
-
-### C. Slide-Over Cart Drawer
-- Non-interruptive slide-out from any page.
-- Inline size switcher and quantity stepper with stock clamping.
-- Live promo coupon voucher redemption.
-
-### D. Multi-Method Checkout (`/checkout`)
-- Currency: **Philippine Peso (PHP, ₱)**.
-- Payment options: **Cash on Delivery (COD)**, **GCash**, and **Card**.
-- Instant local stock deduction and order reservation.
-
-### E. Retina PNG Receipt Download & Shopee/SHEIN Tracking (`/receipt/:id`)
-- **Direct PNG Image Download:** 2x Retina resolution receipt generated via HTML5 Canvas (`PURGATORY-RECEIPT-${id}.png`) for mobile galleries and proof of purchase.
-- **Live Tracking Beacon:** Shows real-time Metro Manila hub location (e.g. *BGC Atelier Sorting Center*, *Pasig Sorting Gateway*).
-- **Shopee/SHEIN 5-Stage Stepper:** Visual tracking pipeline synced directly to admin status updates.
+- **Frontend & Build:** React 18 (`react`, `react-dom`), Vite 6 (`@vitejs/plugin-react`), React Router v6 (`react-router-dom`)
+- **Styling & UI:** Tailwind CSS 3 (`postcss`, `autoprefixer`), `clsx`, `tailwind-merge`, Phosphor Icons (`@phosphor-icons/react`), Google Fonts (`Inter`)
+- **Charts & Analytics:** Recharts (`recharts`)
+- **Database, Auth & Real-Time:** Supabase (`@supabase/supabase-js` — Auth, Postgres, Realtime Broadcast & Postgres Changes), Browser `BroadcastChannel`, `localStorage` / `sessionStorage`
+- **Payments (Test Mode):** Stripe (`@stripe/stripe-js`, `@stripe/react-stripe-js`, Stripe PaymentIntents & Refunds API via Vercel `/api` serverless functions and Vite dev middleware)
+- **Email Dispatch:** Resend API / SMTP
+- **Data Export & Receipts:** `write-excel-file` (`.xlsx`), CSV / TSV / XML exporters, HTML5 Canvas (2x Retina PNG receipts)
+- **Hosting & Routing:** Vercel (`vercel.json` SPA rewrites + Serverless Functions)
 
 ---
 
-## 4. Admin Operations Portal (`/ops-portal`)
+## Local Setup
 
-### Secure Authentication (`/ops-portal`)
-- Standard Email & Password authentication:
-  - **Email:** `admin@purgatory.com` *(pre-filled)*
-  - **Password:** `purgatory2026` *(pre-filled)*
-- 1-click **"Fill Credentials"** helper for swift testing.
-- Styled in the authentic buyer branding palette (Chalk `#FAF9F7`, Obsidian `#0C0C0B`).
-
-### Collapsible Left-Sidebar Navigation Bar
-- **Hamburger Toggle Icon:** Located at top-left.
-  - **Desktop:** Smoothly collapses sidebar to compact icon-only column (`w-18`) or expands (`w-64`) to give full screen width to data tables and charts.
-  - **Mobile:** Off-canvas slide-over drawer with backdrop blur.
-- **5 Dedicated Functional Modules:**
-
-#### 1. Overview (`?tab=overview`)
-- Executive KPIs: Net Realized Revenue (PHP), Consignments Count, Low-Stock Flagged Count, Refund Volume.
-- Interactive Global Filters: Date range (`7D`, `14D`, `30D`, `All`), Category, and Status simultaneously updating all 4 analytics charts.
-- Low-Stock Alerts Banner: Instant overview of garments with $\le 5$ units remaining.
-- 4 Recharts Analytics Visualizations:
-  1. *Revenue & Order Volume Over Time* (Area chart)
-  2. *Sales by Category* (Bar chart)
-  3. *Order Status Breakdown* (Donut chart)
-  4. *Variant Inventory Levels* (Horizontal bar chart flagging low stock in Flame Red)
-
-#### 2. Consignments & Orders (`?tab=orders`)
-- Search by Order ID, Customer Name, Email, or City.
-- Status Filter Tabs with live count badges (`All`, `Pending`, `Atelier Packed`, `In Transit`, `Out for Delivery`, `Delivered`, `Refunded`).
-- **1-Click Rapid Stage Advancement:**
-  - `Pack Atelier →` (Moves order to BGC Packaging Facility)
-  - `Dispatch Hub →` (Generates courier tracking code and logs package at Pasig Central Gateway)
-  - `Out for Delivery →` (Dispatches with local courier rider Kuya Jonathan M.)
-  - `Deliver ✓` (Marks consignment completed and signed)
-- **1-Click Refund Action:** Instantly refunds payment and automatically restores garment quantities back into inventory.
-- **Live Tracking Inspector:** Opens the Shopee/SHEIN tracking modal.
-
-#### 3. Inventory & Stock Matrix (`?tab=inventory`)
-- Real-time stock matrix per garment and size variant (S, M, L, XL, XXL).
-- **Interactive Stock Adjuster:** `−` and `+` decrement/increment buttons and direct numeric input that instantly persists to state and `localStorage`.
-- Real-time status tags: `In Stock` (green), `Low Stock` (amber), `Sold Out` (red).
-
-#### 4. Logistics & Dispatch Hub (`?tab=logistics`)
-- Shopee / SHEIN 5-Stage command board with parcel count cards.
-- Courier Fleet filter (`J&T Express PH`, `Flash Express`, `NinjaVan PH`).
-- Active Dispatch Queue with 1-click buttons to push packages to the next hub.
-
-#### 5. Promotions & Coupons (`?tab=promotions`)
-- Storewide flash sale switch with interactive slider (**10% to 90% OFF**).
-- Promo coupon voucher creator (Add code, discount %, campaign label).
-- Per-garment individual markdown manager with preset discount buttons (`10%`, `20%`, `30%`, `50%`).
-
-#### Global Tools:
-- **Dataset Export:** 1-click export of filtered orders to **Excel (.xlsx)**, **CSV**, **TSV**, or **XML**.
-- **Reset Seed State:** 1-click button to reset testing state back to the original 46 orders and clean stock.
-
----
-
-## 5. Local Setup & Testing
-
-### Installation
 ```bash
-# Enter directory
-cd e-commerce
-
 # Install dependencies
 npm install
 
-# Start Vite development server
+# Start development server (http://localhost:3000)
 npm run dev
+
+# Build for production
+npm run build
 ```
 
-### Production Build
-```bash
-npm run build
+### Environment Variables (`.env`)
+
+```env
+VITE_SUPABASE_URL=your_supabase_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+VITE_RESEND_API_KEY=your_resend_api_key
+VITE_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key
+STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
+
+# Optional custom admin login (defaults to admin@purgatory.com / purgatory2026)
+VITE_ADMIN_EMAIL=admin@purgatory.com
+VITE_ADMIN_PASSWORD=your_admin_password
 ```
 
 ---
 
-## 6. Project Directory Map
+## Deployment (Vercel)
 
-```
-src/
-├── components/
-│   ├── admin/
-│   │   ├── AdminInventoryTab.jsx      # Per-variant stock matrix & live adjustment
-│   │   ├── AdminLogisticsTab.jsx      # Shopee/SHEIN 5-stage dispatch command board
-│   │   ├── AdminOrdersTab.jsx         # Searchable orders ledger & 1-click stage advancers
-│   │   ├── AdminOverviewTab.jsx       # KPIs, interactive filters, 4 Recharts graphs
-│   │   ├── AdminPortalLayout.jsx      # Collapsible Left-Sidebar layout & hamburger toggle
-│   │   ├── AdminPromotionsTab.jsx     # Flash sale engine, coupons & garment markdowns
-│   │   └── ProtectedAdminRoute.jsx    # Session-based route guard
-│   ├── ConsignmentTrackingModal.jsx   # Shopee/SHEIN live tracking modal
-│   ├── CartDrawer.jsx                 # Slide-over cart with live size editing
-│   ├── Header.jsx                     # Customer navigation header
-│   └── ProductCard.jsx                # 4:5 fashion garment card
-├── context/
-│   ├── AuthContext.jsx                # User authentication state
-│   └── StoreContext.jsx               # Global inventory, orders, cart, and rate limiting
-├── lib/
-│   ├── cache.js                       # L1 RAM + L2 SessionStorage tiered cache
-│   ├── exportUtils.js                 # XLSX, CSV, TSV, XML & Retina Canvas PNG receipt
-│   ├── pricing.js                     # Strict Philippine Peso (PHP) formatting
-│   ├── rateLimiter.js                 # Sliding-window debounce & security rate limiter
-│   └── tracking.js                    # Deterministic tracking metadata & hub routing
-└── pages/
-    ├── admin/
-    │   └── AdminSecurityGate.jsx      # Standard password-based admin login
-    ├── AccountOrdersPage.jsx          # Customer order history & live hub beacon
-    ├── AdminDashboardPage.jsx         # Admin container routing to dedicated tabs
-    ├── CataloguePage.jsx              # Filterable garment archive
-    ├── CheckoutPage.jsx               # PHP multi-method checkout
-    ├── LandingPage.jsx                # Streamlined 3-stage luxury funnel
-    ├── ProductDetailPage.jsx          # Fit-first garment detail view
-    └── ReceiptPage.jsx                # Order invoice & 5-stage tracking stepper
-```
+1. Push your branch to GitHub and import the repository at [vercel.com/new](https://vercel.com/new).
+2. Add the environment variables above under **Project Settings → Environment Variables**.
+3. Deploy — `vercel.json` handles SPA routing while keeping `/api/create-payment-intent` and `/api/refund-payment-intent` serverless functions active.

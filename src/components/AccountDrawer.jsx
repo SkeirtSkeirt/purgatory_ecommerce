@@ -20,6 +20,7 @@ export default function AccountDrawer() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // Edit Profile Form State
   const [editData, setEditData] = useState({
@@ -106,9 +107,11 @@ export default function AccountDrawer() {
                 <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
                   {currentUser ? 'Client Identification' : 'Client Access'}
                 </h2>
-                <span className="text-[10px] text-muted font-mono uppercase tracking-widest block">
-                  {currentUser ? 'Verified Consignment Account' : 'Guest Browsing Mode'}
-                </span>
+                {!currentUser && (
+                  <span className="text-xs text-muted font-medium uppercase tracking-wider block mt-0.5">
+                    Guest Browsing Mode
+                  </span>
+                )}
               </div>
             </div>
 
@@ -142,43 +145,37 @@ export default function AccountDrawer() {
               /* ================= LOGGED IN PROFILE VIEW ================= */
               <div className="space-y-6">
                 {/* 1. Profile Summary Card */}
-                <div className="p-4 bg-surface border border-border rounded-card">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <IdentificationBadge size={16} className="text-primary" />
-                        <span className="text-[10px] font-mono uppercase tracking-widest text-muted">
-                          Client Identification
-                        </span>
-                      </div>
-                      <h3 className="text-base font-bold text-primary mt-1 tracking-tight">
-                        {currentUser.full_name || `${currentUser.first_name || ''} ${currentUser.last_name || ''}`}
-                      </h3>
-                      <p className="text-xs text-muted font-mono mt-0.5">
-                        {currentUser.email}
-                      </p>
+                <div className="p-4 bg-surface border border-border rounded-card font-sans">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <IdentificationBadge size={16} weight="bold" className="text-primary" />
+                      <span className="text-xs font-bold uppercase tracking-wider text-muted">
+                        Client Identification
+                      </span>
                     </div>
-
-                    <span className="px-2 py-0.5 bg-canvas border border-border text-[10px] font-mono uppercase tracking-wider text-primary rounded-tight font-semibold">
-                      Verified Client
-                    </span>
+                    <h3 className="text-base font-bold text-primary mt-1.5 tracking-tight capitalize">
+                      {currentUser.full_name || `${currentUser.first_name || ''} ${currentUser.last_name || ''}`}
+                    </h3>
+                    <p className="text-xs text-muted font-medium mt-0.5">
+                      {currentUser.email}
+                    </p>
                   </div>
 
                   {/* Demographic Badges (Age, DOB, M.I.) */}
                   {(currentUser.dob || currentUser.age || currentUser.middle_initial) && (
-                    <div className="mt-4 pt-3 border-t border-border flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <div className="mt-4 pt-3 border-t border-border flex flex-wrap items-center gap-2 text-xs">
                       {currentUser.dob && (
-                        <span className="px-2 py-0.5 bg-canvas border border-border rounded-input text-muted">
+                        <span className="px-2.5 py-1 bg-canvas border border-border rounded-input text-muted font-medium">
                           DOB: {currentUser.dob}
                         </span>
                       )}
                       {currentUser.age && (
-                        <span className="px-2 py-0.5 bg-canvas border border-border rounded-input text-primary font-semibold">
-                          AGE: {currentUser.age}
+                        <span className="px-2.5 py-1 bg-canvas border border-border rounded-input text-primary font-semibold">
+                          Age: {currentUser.age}
                         </span>
                       )}
                       {currentUser.middle_initial && (
-                        <span className="px-2 py-0.5 bg-canvas border border-border rounded-input text-muted">
+                        <span className="px-2.5 py-1 bg-canvas border border-border rounded-input text-muted font-medium">
                           M.I.: {currentUser.middle_initial}.
                         </span>
                       )}
@@ -190,17 +187,17 @@ export default function AccountDrawer() {
                 <Link
                   to="/orders"
                   onClick={handleClose}
-                  className="flex items-center justify-between p-4 bg-canvas border border-border rounded-card hover:border-primary/50 transition-colors group"
+                  className="flex items-center justify-between p-4 bg-canvas border border-border rounded-card hover:border-primary/50 transition-colors group font-sans"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-tight bg-surface border border-border flex items-center justify-center text-primary">
-                      <Package size={16} />
+                      <Package size={16} weight="bold" />
                     </div>
                     <div>
                       <span className="text-xs font-semibold text-primary block">
                         Order History & Tracking
                       </span>
-                      <span className="text-[11px] text-muted font-mono">
+                      <span className="text-xs text-muted font-medium">
                         {userOrders.length} active / past order(s)
                       </span>
                     </div>
@@ -384,23 +381,53 @@ export default function AccountDrawer() {
                   )}
                 </div>
 
-                {/* 4. Sign Out Button */}
+                {/* 4. Log Out Button */}
                 <div className="pt-2 border-t border-border">
                   <button
-                    onClick={() => {
-                      signOut();
-                      setSuccessMsg('Signed out to guest mode.');
-                      setTimeout(() => {
-                        setSuccessMsg('');
-                        handleClose();
-                      }, 1000);
-                    }}
-                    className="w-full py-3 bg-surface hover:bg-surface-subtle border border-border text-muted hover:text-primary text-xs font-semibold uppercase tracking-wider rounded-tight flex items-center justify-center gap-2 transition-colors min-h-[44px] cursor-pointer"
+                    type="button"
+                    onClick={() => setShowLogoutConfirm(true)}
+                    className="w-full py-3 bg-surface hover:bg-danger-light border border-border hover:border-danger/40 text-danger text-xs font-semibold uppercase tracking-wider rounded-tight flex items-center justify-center gap-2 transition-colors min-h-[44px] cursor-pointer"
                   >
-                    <SignOut size={15} />
-                    <span>Sign Out to Guest Mode</span>
+                    <SignOut size={15} weight="bold" />
+                    <span>Log Out</span>
                   </button>
                 </div>
+
+                {/* Logout Confirmation Modal */}
+                {showLogoutConfirm && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0C0C0B]/60 backdrop-blur-xs">
+                    <div className="w-full max-w-xs bg-canvas border border-border rounded-card p-5 shadow-2xl space-y-4 font-sans animate-in fade-in zoom-in-95 duration-150">
+                      <div>
+                        <h3 className="text-sm font-bold uppercase tracking-wider text-primary">
+                          Confirm Log Out
+                        </h3>
+                        <p className="text-xs text-muted mt-1 leading-relaxed">
+                          Are you sure you want to log out of your account?
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowLogoutConfirm(false)}
+                          className="py-2.5 px-3 bg-surface hover:bg-canvas border border-border rounded-tight text-xs font-semibold text-primary transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowLogoutConfirm(false);
+                            signOut();
+                            handleClose();
+                          }}
+                          className="py-2.5 px-3 bg-[#C43C30] text-[#FAF9F7] hover:opacity-90 rounded-tight text-xs font-semibold uppercase tracking-wider transition-opacity cursor-pointer"
+                        >
+                          Log Out
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               /* ================= LOGGED OUT (GUEST MODE) ================= */

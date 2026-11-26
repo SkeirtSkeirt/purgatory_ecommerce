@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import initialData from '../data/initialData.json';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { appCache, imageCache } from '../lib/cache';
@@ -37,15 +37,21 @@ export const isPasswordComplex = (password = '') => {
   return true;
 };
 
+// Helper to capitalize first letter of each word
+export const toTitleCase = (str = '') =>
+  str
+    .trim()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
 // Helper to format full name with Middle Initial
 export const formatFullName = (first = '', mi = '', last = '') => {
   const parts = [];
-  if (first?.trim()) parts.push(first.trim());
+  if (first?.trim()) parts.push(toTitleCase(first));
   if (mi?.trim()) {
     const cleanMi = mi.trim().toUpperCase().replace(/\./g, '');
     parts.push(`${cleanMi}.`);
   }
-  if (last?.trim()) parts.push(last.trim());
+  if (last?.trim()) parts.push(toTitleCase(last));
   return parts.join(' ');
 };
 
@@ -261,27 +267,81 @@ export const StoreProvider = ({ children }) => {
     localStorage.setItem('purgatory_role', role);
   }, [role]);
 
-  // Cross-tab localStorage sync (keeps Admin tab & Storefront Catalogue tab in instant sync)
+  // Cross-tab & cross-device real-time sync (BroadcastChannel + localStorage + Supabase Realtime)
+  const realtimeChannelRef = useRef(null);
+  const broadcastChannelRef = useRef(null);
+
+  const applyIncomingSync = useCallback((type, data) => {
+    if (!type || data === undefined) return;
+    if (type === 'products') {
+      appCache.invalidateTag('products');
+      setProducts(data);
+    } else if (type === 'sale_config') {
+      appCache.invalidateTag('pricing');
+      setSaleConfig(data);
+    } else if (type === 'coupons') {
+      setCoupons(data);
+    } else if (type === 'orders') {
+      setOrders(data);
+    }
+  }, []);
+
+  const broadcastSync = useCallback((type, data) => {
+    try {
+      broadcastChannelRef.current?.postMessage({ type, data });
+    } catch (err) { /* ignore */ }
+    try {
+      realtimeChannelRef.current?.send({
+        type: 'broadcast',
+        event: 'state_sync',
+        payload: { type, data }
+      });
+    } catch (err) { /* ignore */ }
+  }, []);
+
+  const updateSaleConfig = useCallback((updater) => {
+    setSaleConfig(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      appCache.invalidateTag('pricing');
+      broadcastSync('sale_config', next);
+      return next;
+    });
+  }, [broadcastSync]);
+
+  const updateCoupons = useCallback((updater) => {
+    setCoupons(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      broadcastSync('coupons', next);
+      return next;
+    });
+  }, [broadcastSync]);
+
   useEffect(() => {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel('purgatory_realtime_sync');
+      broadcastChannelRef.current = bc;
+      bc.onmessage = (event) => {
+        const { type, data } = event.data || {};
+        applyIncomingSync(type, data);
+      };
+    }
+
     const handleStorageSync = (e) => {
       if (!e.key || !e.newValue) return;
       try {
-        if (e.key === 'purgatory_products') {
-          appCache.invalidateTag('products');
-          setProducts(JSON.parse(e.newValue));
-        } else if (e.key === 'purgatory_sale_config') {
-          appCache.invalidateTag('pricing');
-          setSaleConfig(JSON.parse(e.newValue));
-        } else if (e.key === 'purgatory_coupons') {
-          setCoupons(JSON.parse(e.newValue));
-        } else if (e.key === 'purgatory_orders') {
-          setOrders(JSON.parse(e.newValue));
-        }
+        if (e.key === 'purgatory_products') applyIncomingSync('products', JSON.parse(e.newValue));
+        else if (e.key === 'purgatory_sale_config') applyIncomingSync('sale_config', JSON.parse(e.newValue));
+        else if (e.key === 'purgatory_coupons') applyIncomingSync('coupons', JSON.parse(e.newValue));
+        else if (e.key === 'purgatory_orders') applyIncomingSync('orders', JSON.parse(e.newValue));
       } catch (err) { /* ignore parse errors */ }
     };
     window.addEventListener('storage', handleStorageSync);
-    return () => window.removeEventListener('storage', handleStorageSync);
-  }, []);
+    return () => {
+      window.removeEventListener('storage', handleStorageSync);
+      broadcastChannelRef.current?.close();
+      broadcastChannelRef.current = null;
+    };
+  }, [applyIncomingSync]);
 
   // If Supabase is connected, fetch from Supabase and subscribe to live changes in real time
   useEffect(() => {
@@ -360,12 +420,24 @@ export const StoreProvider = ({ children }) => {
           loadSupabaseData();
         }
       )
+      .on(
+        'broadcast',
+        { event: 'state_sync' },
+        ({ payload }) => {
+          if (payload?.type) {
+            applyIncomingSync(payload.type, payload.data);
+          }
+        }
+      )
       .subscribe();
 
+    realtimeChannelRef.current = channel;
+
     return () => {
+      realtimeChannelRef.current = null;
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [applyIncomingSync]);
 
   // --- CUSTOMER AUTHENTICATION METHODS (Supabase Auth + Resend SMTP Confirmation) ---
   const signIn = async ({ email, password }) => {
@@ -735,7 +807,10 @@ export const StoreProvider = ({ children }) => {
 
     setCart(prevCart => {
       const existingIndex = prevCart.findIndex(
-        item => item.productId === product.id && item.variantId === variant.id
+        item =>
+          item.productId === product.id &&
+          (item.variantId === variant.id ||
+            (item.size === variant.size && item.colorName === variant.color_name))
       );
 
       if (existingIndex > -1) {
@@ -800,6 +875,24 @@ export const StoreProvider = ({ children }) => {
 
       if (!newVariant || newVariant.stock_count === 0) {
         return prevCart;
+      }
+
+      // If target size/variant already exists in cart, merge quantities instead of duplicating
+      const duplicateTarget = prevCart.find(
+        i => i.id !== cartItemId && i.productId === itemToUpdate.productId && i.variantId === newVariant.id
+      );
+
+      if (duplicateTarget) {
+        return prevCart
+          .filter(i => i.id !== cartItemId)
+          .map(i =>
+            i.id === duplicateTarget.id
+              ? {
+                  ...i,
+                  quantity: Math.min(i.quantity + itemToUpdate.quantity, newVariant.stock_count)
+                }
+              : i
+          );
       }
 
       return prevCart.map(item => {
@@ -871,7 +964,13 @@ export const StoreProvider = ({ children }) => {
   }, [cartSubtotal, couponDiscountAmount]);
 
   // --- CHECKOUT & ORDER CREATION ---
-  const placeOrder = async ({ customerName, customerEmail, shippingAddress, paymentMethod }) => {
+  const placeOrder = async ({
+    customerName,
+    customerEmail,
+    shippingAddress,
+    paymentMethod,
+    stripePaymentIntentId = null
+  }) => {
     // Sliding-window rate limit & double-click debounce protection
     const limitCheck = rateLimiter.check('checkout_order');
     if (!limitCheck.allowed) {
@@ -904,6 +1003,7 @@ export const StoreProvider = ({ children }) => {
       shipping_address: shippingAddress,
       payment_method: paymentMethod,
       payment_status: 'paid',
+      stripe_payment_intent_id: stripePaymentIntentId,
       status: 'pending',
       total_amount: cartFinalTotal,
       coupon_code: appliedCoupon ? appliedCoupon.code : null,
@@ -912,25 +1012,31 @@ export const StoreProvider = ({ children }) => {
       items: orderItems
     };
 
-    // 1. Decrement stock in state
+    // 1. Decrement stock in state & broadcast
+    const updatedVariantStocks = [];
     setProducts(prevProducts => {
-      return prevProducts.map(prod => {
+      const updated = prevProducts.map(prod => {
         const updatedVariants = prod.variants.map(v => {
           const cartItem = cart.find(ci => ci.variantId === v.id);
           if (cartItem) {
-            return {
-              ...v,
-              stock_count: Math.max(0, v.stock_count - cartItem.quantity)
-            };
+            const nextStock = Math.max(0, v.stock_count - cartItem.quantity);
+            updatedVariantStocks.push({ id: v.id, stock_count: nextStock });
+            return { ...v, stock_count: nextStock };
           }
           return v;
         });
         return { ...prod, variants: updatedVariants };
       });
+      broadcastSync('products', updated);
+      return updated;
     });
 
-    // 2. Add to orders in state
-    setOrders(prevOrders => [newOrder, ...prevOrders]);
+    // 2. Add to orders in state & broadcast
+    setOrders(prevOrders => {
+      const nextOrders = [newOrder, ...prevOrders];
+      broadcastSync('orders', nextOrders);
+      return nextOrders;
+    });
 
     // 3. If Supabase configured, execute on backend
     if (isSupabaseConfigured && supabase) {
@@ -956,6 +1062,14 @@ export const StoreProvider = ({ children }) => {
           unit_price: oi.unit_price
         }));
         await supabase.from('order_items').insert(itemsToInsert);
+
+        // Persist decremented stock counts to Supabase product_variants
+        for (const vs of updatedVariantStocks) {
+          await supabase
+            .from('product_variants')
+            .update({ stock_count: vs.stock_count })
+            .eq('id', vs.id);
+        }
       } catch (err) {
         console.error('Supabase order creation error:', err);
       }
@@ -972,31 +1086,52 @@ export const StoreProvider = ({ children }) => {
     const targetOrder = orders.find(o => o.id === orderId);
     if (!targetOrder || targetOrder.payment_status === 'refunded') return;
 
-    // Restore stock
+    // If paid via Stripe Test Mode, trigger a real Stripe Refund first
+    if (targetOrder.stripe_payment_intent_id) {
+      try {
+        const refundRes = await fetch('/api/refund-payment-intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paymentIntentId: targetOrder.stripe_payment_intent_id })
+        });
+        if (!refundRes.ok && refundRes.status !== 404) {
+          const errData = await refundRes.json().catch(() => ({}));
+          console.error('Stripe refund error:', errData.error || refundRes.statusText);
+        }
+      } catch (err) {
+        console.error('Stripe refund network error:', err);
+      }
+    }
+
+    // Restore stock & broadcast
+    const restoredVariantStocks = [];
     setProducts(prevProducts => {
-      return prevProducts.map(prod => {
+      const updated = prevProducts.map(prod => {
         const updatedVariants = prod.variants.map(v => {
           const itemInOrder = targetOrder.items?.find(it => it.variant_id === v.id);
           if (itemInOrder) {
-            return {
-              ...v,
-              stock_count: v.stock_count + itemInOrder.quantity
-            };
+            const nextStock = v.stock_count + itemInOrder.quantity;
+            restoredVariantStocks.push({ id: v.id, stock_count: nextStock });
+            return { ...v, stock_count: nextStock };
           }
           return v;
         });
         return { ...prod, variants: updatedVariants };
       });
+      broadcastSync('products', updated);
+      return updated;
     });
 
-    // Mark as refunded
-    setOrders(prevOrders =>
-      prevOrders.map(o =>
+    // Mark as refunded & broadcast
+    setOrders(prevOrders => {
+      const nextOrders = prevOrders.map(o =>
         o.id === orderId
           ? { ...o, payment_status: 'refunded', status: 'refunded' }
           : o
-      )
-    );
+      );
+      broadcastSync('orders', nextOrders);
+      return nextOrders;
+    });
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -1004,6 +1139,13 @@ export const StoreProvider = ({ children }) => {
           .from('orders')
           .update({ payment_status: 'refunded', status: 'refunded' })
           .eq('id', orderId);
+
+        for (const vs of restoredVariantStocks) {
+          await supabase
+            .from('product_variants')
+            .update({ stock_count: vs.stock_count })
+            .eq('id', vs.id);
+        }
       } catch (err) {
         console.error('Supabase refund error:', err);
       }
@@ -1011,11 +1153,18 @@ export const StoreProvider = ({ children }) => {
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
-    setOrders(prevOrders =>
-      prevOrders.map(o =>
+    if (newStatus === 'refunded') {
+      await refundOrder(orderId);
+      return;
+    }
+
+    setOrders(prevOrders => {
+      const nextOrders = prevOrders.map(o =>
         o.id === orderId ? { ...o, status: newStatus } : o
-      )
-    );
+      );
+      broadcastSync('orders', nextOrders);
+      return nextOrders;
+    });
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -1030,7 +1179,11 @@ export const StoreProvider = ({ children }) => {
   };
 
   const addNewProduct = async (productData) => {
-    setProducts(prev => [productData, ...prev]);
+    setProducts(prev => {
+      const next = [productData, ...prev];
+      broadcastSync('products', next);
+      return next;
+    });
     if (isSupabaseConfigured && supabase) {
       try {
         const { variants, ...prodOnly } = productData;
@@ -1088,6 +1241,7 @@ export const StoreProvider = ({ children }) => {
         return prod;
       });
       localStorage.setItem('purgatory_products', JSON.stringify(updated));
+      broadcastSync('products', updated);
       return updated;
     });
 
@@ -1144,6 +1298,7 @@ export const StoreProvider = ({ children }) => {
         return p;
       });
       localStorage.setItem('purgatory_products', JSON.stringify(updated));
+      broadcastSync('products', updated);
       return updated;
     });
   };
@@ -1197,9 +1352,9 @@ export const StoreProvider = ({ children }) => {
         applyCouponCode,
         removeCouponCode,
         coupons,
-        setCoupons,
+        setCoupons: updateCoupons,
         saleConfig,
-        setSaleConfig,
+        setSaleConfig: updateSaleConfig,
         placeOrder,
         refundOrder,
         updateOrderStatus,

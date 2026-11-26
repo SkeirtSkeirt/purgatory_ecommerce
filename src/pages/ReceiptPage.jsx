@@ -57,28 +57,28 @@ export default function ReceiptPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* Top action bar (hidden during print) */}
-      <div className="flex items-center justify-between pb-6 border-b border-border print:hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-border print:hidden">
         <div className="flex items-center gap-2 text-success">
-          <CheckCircle size={20} weight="fill" />
-          <span className="text-xs font-semibold uppercase tracking-wider">
+          <CheckCircle size={20} weight="fill" className="shrink-0" />
+          <span className="text-xs font-bold uppercase tracking-wider">
             Order Successfully Placed
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5 w-full sm:w-auto">
           <button
             onClick={handleDownload}
-            className="px-3.5 py-1.5 rounded-input border border-border bg-surface text-primary hover:bg-canvas text-xs font-medium flex items-center gap-1.5 transition-colors min-h-[36px]"
+            className="px-3 py-2 rounded-input border border-border bg-surface text-primary hover:bg-canvas text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors min-h-[38px] whitespace-nowrap cursor-pointer"
             title="Download receipt as high-resolution PNG image"
           >
-            <DownloadSimple size={15} />
-            <span>Download Receipt (PNG)</span>
+            <DownloadSimple size={15} weight="bold" className="shrink-0" />
+            <span>Download PNG</span>
           </button>
           <Link
             to="/orders"
-            className="px-3.5 py-1.5 rounded-input bg-primary text-canvas text-xs font-medium flex items-center gap-1.5 hover:opacity-90 transition-opacity min-h-[36px]"
+            className="px-3 py-2 rounded-input bg-primary text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity min-h-[38px] whitespace-nowrap"
           >
             <span>View All Orders</span>
-            <ArrowRight size={13} />
+            <ArrowRight size={13} weight="bold" className="shrink-0" />
           </Link>
         </div>
       </div>
@@ -113,31 +113,34 @@ export default function ReceiptPage() {
           </div>
         </div>
 
-        {/* Live Status Tracker (Shopee / SHEIN Stepped Journey) */}
+        {/* Live Status Tracker (hidden for refunded orders) */}
         <div className="py-6 border-b border-border print:hidden space-y-4">
-          {(() => {
+          {order.status === 'refunded' ? (
+            <div className="p-4 bg-danger-light/50 border border-danger/25 rounded-input text-xs font-sans">
+              <span className="font-bold uppercase tracking-wider text-danger block">
+                Order Refunded
+              </span>
+              <p className="text-primary font-medium mt-1">
+                Payment has been reversed and items have been returned to stock. No active shipment.
+              </p>
+            </div>
+          ) : (() => {
             const tracking = getOrderTrackingMeta(order);
             const statusHierarchy = ['pending', 'processing', 'shipped', 'out_for_delivery', 'delivered'];
             const currentStepIndex = statusHierarchy.indexOf(order.status);
 
             return (
               <>
-                {/* Shopee / SHEIN Live Connection Badge */}
-                <div className="p-3.5 bg-surface border border-border rounded-input flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                      </span>
-                      <span className="text-[10px] font-mono text-muted uppercase tracking-wider">
-                        Current Hub Connection:
-                      </span>
-                      <span className="font-bold text-primary">
-                        {tracking.currentLocation}
-                      </span>
+                {/* Current Hub Card */}
+                <div className="p-4 bg-surface border border-border rounded-input flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-sans">
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-muted uppercase tracking-wider block">
+                      Current Hub
+                    </span>
+                    <div className="font-bold text-primary text-xs sm:text-sm">
+                      {tracking.currentLocation}
                     </div>
-                    <p className="text-[11px] text-muted mt-1 leading-relaxed pl-4">
+                    <p className="text-xs text-muted font-medium leading-relaxed">
                       {tracking.currentDetail}
                     </p>
                   </div>
@@ -145,43 +148,44 @@ export default function ReceiptPage() {
                   <button
                     type="button"
                     onClick={() => setIsTrackingOpen(true)}
-                    className="px-3 py-1.5 bg-canvas hover:bg-surface border border-border rounded-tight text-xs font-semibold text-primary transition-colors shrink-0 flex items-center justify-center gap-1.5"
+                    className="px-3.5 py-2 bg-canvas hover:bg-surface border border-border rounded-tight text-xs font-semibold text-primary transition-colors shrink-0 flex items-center justify-center gap-1.5 cursor-pointer self-start sm:self-center"
                   >
-                    <Truck size={14} />
+                    <Truck size={14} weight="bold" />
                     <span>View Journey Logs</span>
                   </button>
                 </div>
 
                 {/* 5-Stage Stepper Track */}
-                <div className="pt-2">
+                <div className="pt-2 font-sans">
                   <div className="relative">
-                    <div className="absolute top-4 left-0 right-0 h-0.5 bg-border -translate-y-1/2 z-0" />
-                    <div
-                      className="absolute top-4 left-0 h-0.5 bg-primary -translate-y-1/2 transition-all duration-500 z-0"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, (currentStepIndex / (statusHierarchy.length - 1)) * 100))}%`
-                      }}
-                    />
+                    <div className="absolute top-3.5 left-[10%] right-[10%] h-0.5 bg-border -translate-y-1/2 z-0">
+                      <div
+                        className="h-full bg-primary transition-all duration-500"
+                        style={{
+                          width: `${Math.max(0, Math.min(100, (currentStepIndex / (statusHierarchy.length - 1)) * 100))}%`
+                        }}
+                      />
+                    </div>
 
-                    <div className="relative flex justify-between z-10">
+                    <div className="relative grid grid-cols-5 z-10">
                       {TRACKING_STEPS.map((step, idx) => {
                         const isDone = idx <= currentStepIndex;
                         const isCurrent = idx === currentStepIndex;
 
                         return (
-                          <div key={step.key} className="flex flex-col items-center text-center max-w-[70px]">
+                          <div key={step.key} className="flex flex-col items-center text-center px-1">
                             <div
-                              className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs transition-all ${
+                              className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs transition-all font-bold ${
                                 isDone
                                   ? 'bg-primary border-primary text-canvas'
                                   : 'bg-canvas border-border text-muted/60'
-                              } ${isCurrent ? 'ring-3 ring-primary/20 scale-105 font-bold' : ''}`}
+                              } ${isCurrent ? 'ring-3 ring-primary/20 scale-105' : ''}`}
                             >
                               {isDone ? <CheckCircle size={13} weight="bold" /> : idx + 1}
                             </div>
                             <span
-                              className={`text-[9px] font-mono mt-1.5 leading-tight uppercase tracking-wider ${
-                                isDone ? 'font-bold text-primary' : 'text-muted/60'
+                              className={`text-[10px] sm:text-[11px] mt-1.5 leading-tight uppercase tracking-wider ${
+                                isDone ? 'font-bold text-primary' : 'font-semibold text-muted/60'
                               }`}
                             >
                               {step.label}

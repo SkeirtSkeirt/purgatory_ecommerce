@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Lock, Eye, EyeSlash, ArrowRight, ShieldCheck, ArrowLeft, Warning } from '@phosphor-icons/react';
+import { Lock, Eye, EyeSlash, ArrowRight, WarningCircle, X } from '@phosphor-icons/react';
 import { brandConfig } from '../../config/brand';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 
-const DEFAULT_EMAIL = 'admin@purgatory.com';
-const DEFAULT_PASSWORD = 'purgatory2026';
+const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL || 'admin@purgatory.com').trim().toLowerCase();
+const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'purgatory2026';
 
 export default function AdminSecurityGate() {
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState(DEFAULT_EMAIL);
-  const [password, setPassword] = useState(DEFAULT_PASSWORD);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
@@ -23,50 +24,104 @@ export default function AdminSecurityGate() {
     }
   }, [navigate]);
 
-  const handleLogin = (e) => {
+  useEffect(() => {
+    if (!errorMessage) return;
+    const timer = setTimeout(() => setErrorMessage(''), 2500);
+    return () => clearTimeout(timer);
+  }, [errorMessage]);
+
+  const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !password) {
+      setErrorMessage('Please enter both administrator email and password.');
+      return;
+    }
+
     setIsAuthenticating(true);
 
-    setTimeout(() => {
-      const normalizedEmail = email.trim().toLowerCase();
-      const trimmedPassword = password.trim();
+    try {
+      let authorizedOperator = null;
 
-      // Accept standard admin passwords (or any non-empty password for convenience during demo)
-      const isPasswordValid =
-        Boolean(trimmedPassword) &&
-        (trimmedPassword.length >= 3 ||
-          trimmedPassword === DEFAULT_PASSWORD ||
-          trimmedPassword === 'admin' ||
-          trimmedPassword === 'admin123' ||
-          trimmedPassword === 'purgatory' ||
-          trimmedPassword === 'PURGATORY-OPS-2026');
+      // 1. Check strict configured admin credentials (.env VITE_ADMIN_EMAIL / VITE_ADMIN_PASSWORD)
+      if (normalizedEmail === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+        authorizedOperator = normalizedEmail;
+      }
 
-      if (normalizedEmail && isPasswordValid) {
+      // 2. Otherwise check Supabase Auth + profiles.role === 'admin'
+      if (!authorizedOperator && isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password
+        });
+        if (!error && data?.user) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', data.user.id)
+            .maybeSingle();
+
+          if (profile?.role === 'admin') {
+            authorizedOperator = normalizedEmail;
+          } else {
+            await supabase.auth.signOut();
+          }
+        }
+      }
+
+      if (authorizedOperator) {
         const sessionPayload = {
           token: `ops-tok-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          operator: normalizedEmail,
+          operator: authorizedOperator,
           role: 'master_operator',
           authenticatedAt: new Date().toISOString()
         };
         sessionStorage.setItem('purgatory_ops_session', JSON.stringify(sessionPayload));
-        setIsAuthenticating(false);
         navigate('/ops-portal/dashboard', { replace: true });
       } else {
-        setIsAuthenticating(false);
-        setErrorMessage('Please enter an email and password to sign in.');
+        setErrorMessage('Invalid administrator email or password.');
       }
-    }, 150);
-  };
-
-  const handleAutoFill = () => {
-    setEmail(DEFAULT_EMAIL);
-    setPassword(DEFAULT_PASSWORD);
-    setErrorMessage('');
+    } catch (err) {
+      setErrorMessage(err.message || 'Authentication failed.');
+    } finally {
+      setIsAuthenticating(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col items-center justify-center p-4 sm:p-6 font-sans selection:bg-primary selection:text-canvas">
+    <div className="min-h-screen bg-canvas text-primary flex flex-col items-center justify-center p-4 sm:p-6 font-sans selection:bg-primary selection:text-canvas relative">
+      {/* Top-Right Floating Error Modal */}
+      {errorMessage && (
+        <aside
+          role="alert"
+          aria-live="assertive"
+          className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-6 sm:right-6 z-50 sm:max-w-sm sm:w-full animate-in fade-in slide-in-from-top-4 duration-200 drop-shadow-2xl"
+        >
+          <div className="bg-canvas border border-[#C43C30]/40 shadow-2xl rounded-card p-4 flex items-start gap-3 text-primary ring-1 ring-[#C43C30]/20">
+            <div className="w-8 h-8 rounded-full bg-danger-light text-[#C43C30] flex items-center justify-center shrink-0 mt-0.5">
+              <WarningCircle size={18} weight="bold" />
+            </div>
+            <div className="flex-1 pr-1">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#C43C30]">
+                Access Denied
+              </h4>
+              <p className="text-xs text-muted mt-1 leading-relaxed">
+                {errorMessage}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMessage('')}
+              className="text-muted hover:text-primary transition-colors p-1 cursor-pointer"
+              aria-label="Close error notification"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </aside>
+      )}
       {/* Brand Logo & Atelier Label */}
       <div className="text-center mb-8">
         <Link to="/" className="inline-block group" title="Return to Storefront">
@@ -84,43 +139,29 @@ export default function AdminSecurityGate() {
       {/* Login Card */}
       <div className="w-full max-w-md bg-surface border border-border rounded-card p-6 sm:p-8 shadow-sm">
         <div className="pb-5 border-b border-border">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Lock size={18} className="text-primary" weight="bold" />
-              <h1 className="text-base font-bold uppercase tracking-wider text-primary">
-                Admin Sign In
-              </h1>
-            </div>
-            <span className="text-xs uppercase text-muted tracking-wider px-2 py-0.5 bg-canvas rounded border border-border font-semibold">
-              Secure Portal
-            </span>
+          <div className="flex items-center gap-2">
+            <Lock size={18} className="text-primary" weight="bold" />
+            <h1 className="text-base font-bold uppercase tracking-wider text-primary">
+              Admin Sign In
+            </h1>
           </div>
-          <p className="text-xs text-muted mt-1 leading-relaxed">
-            Enter your administrative email and password to access orders, stock matrix, and logistics.
-          </p>
         </div>
 
-        {/* Error Alert */}
-        {errorMessage && (
-          <div className="mt-4 p-3 bg-danger-light border border-danger/30 rounded-input text-xs text-danger flex items-center gap-2 animate-in fade-in">
-            <Warning size={16} weight="bold" className="shrink-0" />
-            <span className="font-medium">{errorMessage}</span>
-          </div>
-        )}
-
         {/* Login Form */}
-        <form onSubmit={handleLogin} className="mt-5 space-y-4">
+        <form onSubmit={handleLogin} autoComplete="off" className="mt-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-primary mb-1.5">
               Email Address
             </label>
             <input
               type="email"
+              name="admin_email_field"
               required
               disabled={isAuthenticating}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@purgatory.com"
+              placeholder="Enter administrator email"
+              autoComplete="off"
               className="w-full px-3.5 py-2.5 bg-canvas border border-border rounded-input text-xs text-primary placeholder:text-muted/60 focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
             />
           </div>
@@ -132,36 +173,24 @@ export default function AdminSecurityGate() {
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
+                name="admin_password_field"
                 required
                 disabled={isAuthenticating}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password..."
+                placeholder="Enter administrator password"
+                autoComplete="new-password"
                 className="w-full pl-3.5 pr-10 py-2.5 bg-canvas border border-border rounded-input text-xs text-primary placeholder:text-muted/60 focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-primary transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-primary transition-colors cursor-pointer"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeSlash size={16} /> : <Eye size={16} />}
               </button>
             </div>
-          </div>
-
-          {/* Quick Demo Credentials Autofill */}
-          <div className="p-3 bg-canvas border border-border rounded-input flex items-center justify-between text-xs">
-            <div className="text-xs text-muted font-medium">
-              Demo: <span className="font-bold text-primary">purgatory2026</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleAutoFill}
-              className="text-primary hover:underline font-semibold text-xs"
-            >
-              Fill Credentials
-            </button>
           </div>
 
           {/* Sign In CTA */}
@@ -180,18 +209,6 @@ export default function AdminSecurityGate() {
             )}
           </button>
         </form>
-
-        {/* Back Link */}
-        <div className="mt-6 pt-4 border-t border-border flex items-center justify-between text-xs text-muted">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 hover:text-primary transition-colors"
-          >
-            <ArrowLeft size={13} />
-            <span>Return to Storefront</span>
-          </Link>
-          <span className="text-xs font-medium text-muted">TLS SHA-256 Session</span>
-        </div>
       </div>
     </div>
   );

@@ -1,25 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bag, User, List, X } from '@phosphor-icons/react';
+import { Bag, User, List, X, House, SquaresFour, Receipt, SignOut } from '@phosphor-icons/react';
 import { useStore } from '../context/StoreContext';
 import { brandConfig } from '../config/brand';
 
 export default function Header() {
-  const { cartTotalCount, setIsCartOpen, currentUser, setIsAccountDrawerOpen, saleConfig } = useStore();
+  const { cartTotalCount, setIsCartOpen, currentUser, setIsAccountDrawerOpen, saleConfig, signOut } = useStore();
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
 
   const navLinks = [
-    { name: 'Home', path: '/' },
-    { name: 'Catalogue', path: '/catalogue' },
-    ...(currentUser ? [{ name: 'Orders', path: '/orders' }] : []),
+    { name: 'Home', path: '/', icon: <House size={18} weight="bold" /> },
+    { name: 'Catalogue', path: '/catalogue', icon: <SquaresFour size={18} weight="bold" /> },
+    ...(currentUser ? [{ name: 'Orders', path: '/orders', icon: <Receipt size={18} weight="bold" /> }] : []),
   ];
 
   return (
+    <>
     <header className="sticky top-0 z-40 bg-canvas/95 backdrop-blur-md border-b border-border">
       {/* High-Fashion Editorial Top Ticker / Dynamic Flash Sale Banner (hidden on mobile for clean viewport) */}
       {saleConfig?.active ? (
@@ -123,59 +125,156 @@ export default function Header() {
           </button>
         </div>
       </div>
+    </header>
 
-      {/* Mobile Hamburger Slide-Down Menu */}
+      {/* Mobile Left Off-Canvas Navigation Drawer (rendered outside sticky/blurred header so fixed inset-0 covers full viewport) */}
       {isMobileMenuOpen && (
-        <div className="sm:hidden border-t border-border bg-canvas px-4 py-3 space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-150">
-          {navLinks.map(link => {
-            const isActive = location.pathname === link.path;
-            return (
-              <Link
-                key={link.name}
-                to={link.path}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={`block px-3 py-2.5 rounded-tight text-xs uppercase tracking-widest font-semibold transition-colors ${
-                  isActive
-                    ? 'bg-primary text-canvas'
-                    : 'text-primary hover:bg-surface'
-                }`}
-              >
-                {link.name}
-              </Link>
-            );
-          })}
+        <div className="fixed inset-0 z-50 sm:hidden font-sans">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-[#0C0C0B]/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
 
-          <div className="pt-2 mt-2 border-t border-border">
-            {currentUser ? (
+          {/* Drawer Pane */}
+          <div className="fixed inset-y-0 left-0 w-80 max-w-[85vw] bg-canvas text-primary border-r border-border p-5 flex flex-col justify-between shadow-2xl z-10 animate-in slide-in-from-left duration-200">
+            <div className="space-y-6">
+              {/* Header with Close */}
+              <div className="flex items-center justify-between pb-4 border-b border-border">
+                <Link
+                  to="/"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5"
+                >
+                  <img
+                    src={brandConfig.logoName}
+                    alt="Purgatory"
+                    className="h-8 w-auto object-contain filter invert"
+                  />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="p-2 rounded-tight text-muted hover:text-primary hover:bg-surface border border-border transition-colors cursor-pointer"
+                  aria-label="Close navigation menu"
+                >
+                  <X size={18} weight="bold" />
+                </button>
+              </div>
+
+              {/* Navigation Links */}
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted block mb-2.5">
+                  Menu
+                </span>
+                <nav className="space-y-1">
+                  {navLinks.map(link => {
+                    const isActive = location.pathname === link.path;
+                    return (
+                      <Link
+                        key={link.name}
+                        to={link.path}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-tight text-xs font-medium transition-all ${
+                          isActive
+                            ? 'bg-primary text-canvas font-bold shadow-xs'
+                            : 'text-muted hover:text-primary hover:bg-surface'
+                        }`}
+                      >
+                        <span className={isActive ? 'text-canvas shrink-0' : 'text-muted shrink-0'}>
+                          {link.icon}
+                        </span>
+                        <span>{link.name}</span>
+                      </Link>
+                    );
+                  })}
+
+                  {currentUser && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setIsAccountDrawerOpen(true);
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-tight text-xs font-medium text-muted hover:text-primary hover:bg-surface transition-all cursor-pointer text-left"
+                    >
+                      <User size={18} weight="bold" className="text-muted shrink-0" />
+                      <span>Profile</span>
+                    </button>
+                  )}
+                </nav>
+              </div>
+
+              {saleConfig?.active && (
+                <div className="p-3 bg-surface border border-[#C43C30]/30 rounded-tight text-xs font-semibold uppercase tracking-wider text-[#C43C30]">
+                  Flash Sale: {saleConfig.percentage}% Off {saleConfig.categoryTarget !== 'All' ? saleConfig.categoryTarget : 'Storewide'}
+                </div>
+              )}
+            </div>
+
+            {/* Log Out / Login Footer */}
+            <div className="pt-4 border-t border-border">
+              {currentUser ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setShowLogoutConfirm(true);
+                  }}
+                  className="w-full py-2.5 min-h-[44px] bg-surface hover:bg-danger-light text-danger border border-border hover:border-danger/40 rounded-tight text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <SignOut size={16} weight="bold" />
+                  <span>Log Out</span>
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-full py-2.5 px-3 min-h-[44px] rounded-tight bg-primary text-canvas text-xs uppercase tracking-wider font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+                >
+                  <User size={16} weight="bold" />
+                  <span>Login or Create Account</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Buyer Mobile Logout Confirmation Modal */}
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0C0C0B]/60 backdrop-blur-xs font-sans">
+          <div className="w-full max-w-xs bg-canvas border border-border rounded-card p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-primary">
+                Confirm Log Out
+              </h3>
+              <p className="text-xs text-muted mt-1 leading-relaxed">
+                Are you sure you want to log out of your account?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(false)}
+                className="py-2.5 px-3 bg-surface hover:bg-canvas border border-border rounded-tight text-xs font-semibold text-primary transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsAccountDrawerOpen(true);
+                  setShowLogoutConfirm(false);
+                  signOut();
                 }}
-                className="w-full px-3 py-2.5 rounded-tight bg-surface border border-border text-xs uppercase tracking-wider font-semibold text-primary flex items-center justify-between cursor-pointer"
+                className="py-2.5 px-3 bg-[#C43C30] text-[#FAF9F7] hover:opacity-90 rounded-tight text-xs font-semibold uppercase tracking-wider transition-opacity cursor-pointer"
               >
-                <span>Account · {currentUser.full_name}</span>
-                <span className="w-2 h-2 bg-[#2E5A44] rounded-full" />
+                Log Out
               </button>
-            ) : (
-              <Link
-                to="/login"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="block w-full text-center px-3 py-2.5 rounded-tight bg-primary text-canvas text-xs uppercase tracking-wider font-semibold hover:opacity-90 transition-opacity"
-              >
-                Login or Create Account
-              </Link>
-            )}
-          </div>
-
-          {saleConfig?.active && (
-            <div className="pt-2 border-t border-border text-[11px] font-semibold uppercase tracking-wider text-[#C43C30] px-3 py-1">
-              Flash Sale: {saleConfig.percentage}% Off {saleConfig.categoryTarget !== 'All' ? saleConfig.categoryTarget : 'Storewide'}
             </div>
-          )}
+          </div>
         </div>
       )}
-    </header>
+    </>
   );
 }
