@@ -4,6 +4,7 @@ import { X, Plus, Minus, Trash, ArrowRight, Bag, Tag } from '@phosphor-icons/rea
 import { useStore } from '../context/StoreContext';
 import { resolveProductImageUrl } from '../lib/supabase';
 import { formatCurrency } from '../lib/pricing';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 export default function CartDrawer() {
   const {
@@ -29,6 +30,8 @@ export default function CartDrawer() {
   const [couponError, setCouponError] = useState('');
   const [couponSuccess, setCouponSuccess] = useState('');
 
+  useScrollLock(isCartOpen);
+
   if (!isCartOpen) return null;
 
   const handleApplyCoupon = (e) => {
@@ -50,10 +53,10 @@ export default function CartDrawer() {
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - cartSubtotal);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-hidden overscroll-none">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-primary/40 backdrop-blur-xs transition-opacity duration-300"
+        className="absolute inset-0 bg-primary/40 backdrop-blur-xs transition-opacity duration-300 touch-none"
         onClick={() => setIsCartOpen(false)}
         aria-hidden="true"
       />
@@ -102,7 +105,7 @@ export default function CartDrawer() {
           </div>
 
           {/* Items List */}
-          <div className="flex-1 overflow-y-auto p-5 divide-y divide-border">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-5 divide-y divide-border">
             {cart.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center py-12">
                 <div className="w-12 h-12 rounded-full bg-surface border border-border flex items-center justify-center text-muted mb-3">

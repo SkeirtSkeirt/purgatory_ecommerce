@@ -15,8 +15,8 @@ export default {
         border: '#E5E4E0',
         success: '#2E5A44',
         'success-light': '#E9F1EC',
-        danger: '#9E3B33',
-        'danger-light': '#F8ECEB',
+        danger: '#C43C30',
+        'danger-light': '#FBECEB',
       },
       fontFamily: {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],

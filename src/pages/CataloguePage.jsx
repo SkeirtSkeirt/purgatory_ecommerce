@@ -78,10 +78,7 @@ export default function CataloguePage() {
       {/* Catalogue Header & Piece Count (Strictly Clutter-Free) */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-border gap-3">
         <div>
-          <span className="text-xs uppercase tracking-widest text-muted font-mono font-semibold">
-            Collection 01 — Falling Flames
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary mt-1 tracking-tight uppercase">
+          <h1 className="text-2xl sm:text-3xl font-bold text-primary tracking-tight uppercase">
             Garment Catalogue
           </h1>
         </div>

@@ -52,25 +52,22 @@ export default function AdminLogisticsTab({
   };
 
   return (
-    <div className="space-y-6 font-sans">
+    <div className="space-y-6 font-sans min-w-0">
       {/* 1. DISPATCH CONTROL HEADER & COURIER SELECTOR */}
-      <div className="p-6 bg-surface border border-border rounded-card shadow-2xs">
+      <div className="p-4 sm:p-6 bg-surface border border-border rounded-card shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold text-primary tracking-tight uppercase">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-primary tracking-tight uppercase">
               Consignment Dispatch & Hub Network
             </h2>
-            <p className="text-xs text-muted mt-0.5">
-              Deterministic courier routing across Metro Manila sorting hubs with real-time consignment milestone progression.
-            </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <span className="text-xs font-semibold text-muted uppercase tracking-wider shrink-0">Fleet:</span>
             <select
               value={courierFilter}
               onChange={(e) => setCourierFilter(e.target.value)}
-              className="h-10 bg-canvas border border-border rounded-tight px-3.5 text-xs text-primary font-medium focus:outline-none focus:border-primary cursor-pointer shadow-2xs"
+              className="h-10 w-full sm:w-auto max-w-full bg-canvas border border-border rounded-tight px-3.5 text-xs text-primary font-medium focus:outline-none focus:border-primary cursor-pointer shadow-2xs"
             >
               <option value="All">All Fleets (J&T, Flash, NinjaVan)</option>
               <option value="J&T">J&T Express PH</option>
@@ -121,7 +118,7 @@ export default function AdminLogisticsTab({
       </div>
 
       {/* 3. ACTIVE DISPATCH QUEUE */}
-      <div className="bg-surface border border-border rounded-card p-6 shadow-2xs">
+      <div className="bg-surface border border-border rounded-card p-4 sm:p-6 shadow-2xs overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border gap-2">
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-primary">
@@ -143,10 +140,10 @@ export default function AdminLogisticsTab({
               return (
                 <div
                   key={order.id}
-                  className="py-4.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-canvas/50 px-2 rounded-tight transition-colors"
+                  className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 hover:bg-canvas/50 px-1 sm:px-2 rounded-tight transition-colors min-w-0"
                 >
                   {/* Order & Recipient Info */}
-                  <div className="space-y-1.5 min-w-0">
+                  <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -165,14 +162,14 @@ export default function AdminLogisticsTab({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs text-muted font-medium">
+                    <div className="flex items-center gap-2 text-xs text-muted font-medium min-w-0">
                       <MapPin size={13} className="text-[#C43C30] shrink-0" />
-                      <span className="truncate max-w-lg">
+                      <span className="truncate min-w-0 flex-1 max-w-lg">
                         {order.shipping_address}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs text-muted pt-0.5 font-medium">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted pt-0.5 font-medium">
                       <Truck size={13} className="text-primary shrink-0" />
                       <span className="font-semibold text-primary">{meta.courier}</span>
                       <span>·</span>
@@ -181,25 +178,25 @@ export default function AdminLogisticsTab({
                   </div>
 
                   {/* Current Hub Beacon & Stage Advancer */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
-                    <div className="bg-canvas border border-border px-3.5 py-2 rounded-tight text-left sm:text-right">
-                      <span className="text-xs uppercase text-muted block font-semibold">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2.5 w-full lg:w-auto min-w-0">
+                    <div className="bg-canvas border border-border px-3 py-1.5 rounded-tight text-left min-w-0 sm:max-w-[210px]">
+                      <span className="text-[10px] uppercase tracking-wider text-muted block font-semibold">
                         Current Hub Connection
                       </span>
-                      <span className="text-xs font-bold text-primary block truncate max-w-[220px]">
+                      <span className="text-xs font-bold text-primary block truncate">
                         {meta.currentLocation}
                       </span>
-                      <span className="text-xs text-muted block capitalize mt-0.5 font-medium">
+                      <span className="text-[11px] text-muted block capitalize font-medium">
                         Status: {order.status.replace(/_/g, ' ')}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {action && (
                         <button
                           type="button"
                           onClick={() => updateOrderStatus(order.id, action.next)}
-                          className="h-9 px-4 bg-primary text-canvas rounded-tight text-xs font-bold uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all shadow-2xs cursor-pointer"
+                          className="h-9 px-3.5 bg-primary text-canvas rounded-tight text-xs font-bold uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all shadow-2xs cursor-pointer whitespace-nowrap"
                           title={`Advance parcel to ${action.nextLocation}`}
                         >
                           {action.label}
@@ -209,7 +206,7 @@ export default function AdminLogisticsTab({
                       <button
                         type="button"
                         onClick={() => onOpenTrackingModal(order)}
-                        className="h-9 px-3 bg-canvas hover:bg-surface border border-border rounded-tight text-xs font-medium text-primary transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        className="h-9 px-3 bg-canvas hover:bg-surface border border-border rounded-tight text-xs font-medium text-primary transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
                       >
                         <Eye size={14} />
                         <span>Tracking</span>

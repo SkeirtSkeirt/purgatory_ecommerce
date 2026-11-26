@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  TrendUp, ShoppingBag, Warning, ArrowCounterClockwise,
+  TrendUp, ShoppingBag, WarningCircle, ArrowCounterClockwise,
   ArrowRight, Sparkle
 } from '@phosphor-icons/react';
 import {
@@ -184,7 +184,7 @@ export default function AdminOverviewTab({
         <div className="bg-danger-light/50 border border-danger/30 rounded-card p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-danger/20 gap-3">
             <div className="flex items-center gap-2.5 text-danger">
-              <Warning size={18} weight="bold" />
+              <WarningCircle size={18} weight="bold" className="shrink-0" />
               <span className="text-xs font-bold uppercase tracking-wider">
                 Real-Time Stock Alerts ({lowStockVariants.length} Variants Flagged)
               </span>

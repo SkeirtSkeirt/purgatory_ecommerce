@@ -191,24 +191,49 @@ export default function AdminDashboardPage() {
       payment_status: order.payment_status,
       fulfillment_status: order.status,
       items_count: order.items?.reduce((acc, i) => acc + i.quantity, 0) || 0,
-      total_amount: Number(order.total_amount).toFixed(2),
+      total_amount: Number(Number(order.total_amount || 0).toFixed(2)),
       shipping_address: order.shipping_address
     }));
   }, [filteredOrders]);
 
   const handleExport = async (format) => {
     setIsExportOpen(false);
-    const filename = `purgatory_operations_${new Date().toISOString().split('T')[0]}`;
-    try {
-      if (format === 'xlsx') await exportToXLSX(exportableData, filename);
-      if (format === 'csv') exportToCSV(exportableData, filename);
-      if (format === 'tsv') exportToTSV(exportableData, filename);
-      if (format === 'xml') exportToXML(exportableData, filename);
+    if (format !== 'xlsx' && !exportableData.length) {
+      setExportNotice('No order records available to export for the current filter.');
+      setTimeout(() => setExportNotice(''), 4000);
+      return;
+    }
 
-      setExportNotice(`Exported ${exportableData.length} records as ${format.toUpperCase()}`);
+    const baseFilename = `purgatory_operations_${new Date().toISOString().split('T')[0]}`;
+    try {
+      if (format === 'xlsx') {
+        await exportToXLSX(
+          {
+            orders: filteredOrders,
+            products,
+            saleConfig,
+            coupons,
+            salesByCategory: salesByCategoryData,
+            inTransitCount,
+            filters: { dateFilter, categoryFilter, statusFilter }
+          },
+          `${baseFilename}.xlsx`
+        );
+        setExportNotice(
+          `Exported 4-sheet workbook (Summary, ${filteredOrders.length} Orders, ${products.length} Products, Promotions) as XLSX`
+        );
+      } else {
+        if (format === 'csv') exportToCSV(exportableData, `${baseFilename}.csv`);
+        if (format === 'tsv') exportToTSV(exportableData, `${baseFilename}.tsv`);
+        if (format === 'xml') exportToXML(exportableData, 'Orders', 'Order', `${baseFilename}.xml`);
+        setExportNotice(`Exported ${exportableData.length} records as ${format.toUpperCase()}`);
+      }
+
       setTimeout(() => setExportNotice(''), 4000);
     } catch (err) {
       console.error('Export failed:', err);
+      setExportNotice(`Export failed (${format.toUpperCase()}). Please try again.`);
+      setTimeout(() => setExportNotice(''), 4000);
     }
   };
 
@@ -262,7 +287,7 @@ export default function AdminDashboardPage() {
             </button>
 
             {isExportOpen && (
-              <div className="absolute right-0 mt-2 w-52 bg-surface border border-border rounded-card shadow-xl py-1.5 z-40 text-xs animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute left-0 md:left-auto md:right-0 mt-2 w-64 bg-surface border border-border rounded-card shadow-xl py-1.5 z-40 text-xs animate-in fade-in zoom-in-95 duration-150">
                 <div className="px-3.5 py-2 font-bold text-muted border-b border-border text-xs uppercase tracking-wider">
                   Select Format ({exportableData.length} records)
                 </div>

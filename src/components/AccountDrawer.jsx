@@ -6,6 +6,7 @@ import {
   PencilSimple, Package, Calendar, IdentificationBadge
 } from '@phosphor-icons/react';
 import { useStore, calculateAge } from '../context/StoreContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 export default function AccountDrawer() {
   const {
@@ -52,6 +53,8 @@ export default function AccountDrawer() {
     }
   }, [currentUser]);
 
+  useScrollLock(isAccountDrawerOpen);
+
   if (!isAccountDrawerOpen) return null;
 
   const handleClose = () => {
@@ -88,10 +91,10 @@ export default function AccountDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden font-sans">
+    <div className="fixed inset-0 z-50 overflow-hidden overscroll-none font-sans">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-[#1C1C1B]/40 backdrop-blur-sm transition-opacity duration-300"
+        className="absolute inset-0 bg-[#1C1C1B]/40 backdrop-blur-sm transition-opacity duration-300 touch-none"
         onClick={handleClose}
       />
 
@@ -140,7 +143,7 @@ export default function AccountDrawer() {
           )}
 
           {/* Main Body */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-6">
             {currentUser ? (
               /* ================= LOGGED IN PROFILE VIEW ================= */
               <div className="space-y-6">

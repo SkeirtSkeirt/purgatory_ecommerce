@@ -341,7 +341,7 @@ export default function AdminPromotionsTab({
                     <button
                       type="button"
                       onClick={() => updateProductSale(p.id, { isOnSale: false, discountPercent: 0 })}
-                      className="h-7 px-3 text-xs uppercase font-semibold rounded-tight border bg-red-50 text-red-700 border-red-200 hover:bg-red-100 transition-all cursor-pointer"
+                      className="h-7 px-3 text-xs uppercase font-semibold rounded-tight border bg-danger-light text-danger border-danger/30 hover:bg-danger/15 transition-all cursor-pointer"
                     >
                       End Sale
                     </button>
