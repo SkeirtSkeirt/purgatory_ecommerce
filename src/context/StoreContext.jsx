@@ -357,18 +357,29 @@ export const StoreProvider = ({ children }) => {
           .select('*, variants:product_variants(*)')
           .order('created_at', { ascending: true });
         if (!pErr && prods && prods.length > 0) {
-          // Preserve active local sale/markdown overrides (on_sale, discount_percent, sale_ends_at)
+          // Preserve active local sale/markdown overrides and un-synced stock overrides
           let localProducts = [];
+          let stockOverrides = {};
           try {
             localProducts = JSON.parse(localStorage.getItem('purgatory_products') || '[]');
+            stockOverrides = JSON.parse(localStorage.getItem('purgatory_stock_overrides') || '{}');
           } catch (e) { /* ignore */ }
           const localMap = new Map(localProducts.map(lp => [lp.id, lp]));
 
           const merged = prods.map(sp => {
             const lp = localMap.get(sp.id);
+            const mergedVariants = Array.isArray(sp.variants)
+              ? sp.variants.map(v =>
+                  Object.prototype.hasOwnProperty.call(stockOverrides, v.id)
+                    ? { ...v, stock_count: stockOverrides[v.id] }
+                    : v
+                )
+              : sp.variants;
+
             if (lp && (lp.on_sale || lp.sale_ends_at || (lp.compare_at_price && lp.compare_at_price > lp.price))) {
               return {
                 ...sp,
+                variants: mergedVariants,
                 price: lp.price,
                 compare_at_price: lp.compare_at_price,
                 original_base_price: lp.original_base_price || sp.price,
@@ -377,7 +388,7 @@ export const StoreProvider = ({ children }) => {
                 sale_ends_at: lp.sale_ends_at || null
               };
             }
-            return sp;
+            return { ...sp, variants: mergedVariants };
           });
           setProducts(merged);
         }
@@ -1244,13 +1255,27 @@ export const StoreProvider = ({ children }) => {
       return updated;
     });
 
+    // Persist local stock override so refreshes never revert stock if Supabase RLS blocks anon/env-admin writes
+    try {
+      const overrides = JSON.parse(localStorage.getItem('purgatory_stock_overrides') || '{}');
+      overrides[variantId] = safeStock;
+      localStorage.setItem('purgatory_stock_overrides', JSON.stringify(overrides));
+    } catch (e) { /* ignore */ }
+
     // Sync directly to Supabase product_variants table
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase
+        const { data: updatedRows, error } = await supabase
           .from('product_variants')
           .update({ stock_count: safeStock })
-          .eq('id', variantId);
+          .eq('id', variantId)
+          .select('id');
+
+        if (!error && Array.isArray(updatedRows) && updatedRows.length > 0) {
+          const overrides = JSON.parse(localStorage.getItem('purgatory_stock_overrides') || '{}');
+          delete overrides[variantId];
+          localStorage.setItem('purgatory_stock_overrides', JSON.stringify(overrides));
+        }
       } catch (err) {
         console.error('Failed to sync variant stock to Supabase:', err);
       }
@@ -1305,6 +1330,7 @@ export const StoreProvider = ({ children }) => {
   // Reset to factory seed data
   const resetToSeedData = () => {
     localStorage.removeItem('purgatory_products');
+    localStorage.removeItem('purgatory_stock_overrides');
     localStorage.removeItem('purgatory_orders');
     localStorage.removeItem('purgatory_cart');
     localStorage.removeItem('purgatory_customer_accounts');
