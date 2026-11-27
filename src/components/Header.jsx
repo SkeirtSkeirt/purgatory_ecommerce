@@ -137,8 +137,8 @@ export default function Header() {
           />
 
           {/* Drawer Pane */}
-          <div className="fixed inset-y-0 left-0 w-80 max-w-[85vw] bg-canvas text-primary border-r border-border p-5 flex flex-col justify-between shadow-2xl z-10 animate-in slide-in-from-left duration-200">
-            <div className="space-y-6">
+          <div className="fixed inset-y-0 left-0 w-80 max-w-[85vw] h-dvh bg-canvas text-primary border-r border-border p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between overflow-y-auto overscroll-contain shadow-2xl z-10 animate-in slide-in-from-left duration-200">
+            <div className="space-y-5">
               {/* Header with Close */}
               <div className="flex items-center justify-between pb-4 border-b border-border">
                 <Link
@@ -161,6 +161,18 @@ export default function Header() {
                   <X size={18} weight="bold" />
                 </button>
               </div>
+
+              {/* Top Guest CTA: Login or Create Account (always visible above iOS Safari bottom bar) */}
+              {!currentUser && (
+                <Link
+                  to="/login"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-full py-2.5 px-3 min-h-[44px] rounded-tight bg-primary text-canvas text-xs uppercase tracking-wider font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+                >
+                  <User size={16} weight="bold" />
+                  <span>Login or Create Account</span>
+                </Link>
+              )}
 
               {/* Navigation Links */}
               <div>
@@ -212,9 +224,9 @@ export default function Header() {
               )}
             </div>
 
-            {/* Log Out / Login Footer */}
-            <div className="pt-4 border-t border-border">
-              {currentUser ? (
+            {/* Log Out Footer (when signed in) */}
+            {currentUser && (
+              <div className="pt-4 mt-4 border-t border-border shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -226,17 +238,8 @@ export default function Header() {
                   <SignOut size={16} weight="bold" />
                   <span>Log Out</span>
                 </button>
-              ) : (
-                <Link
-                  to="/login"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="w-full py-2.5 px-3 min-h-[44px] rounded-tight bg-primary text-canvas text-xs uppercase tracking-wider font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
-                >
-                  <User size={16} weight="bold" />
-                  <span>Login or Create Account</span>
-                </Link>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       )}
