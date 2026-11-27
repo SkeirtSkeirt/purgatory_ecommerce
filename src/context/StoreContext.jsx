@@ -89,7 +89,10 @@ export const StoreProvider = ({ children }) => {
   const [orders, setOrders] = useState(() => {
     const saved = localStorage.getItem('purgatory_orders');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) { /* ignore */ }
     }
     return initialData.orders || [];
   });
@@ -383,7 +386,7 @@ export const StoreProvider = ({ children }) => {
           .from('orders')
           .select('*, items:order_items(*)')
           .order('created_at', { ascending: false });
-        if (!oErr && Array.isArray(ords)) {
+        if (!oErr && ords && ords.length > 0) {
           setOrders(ords);
         }
       } catch (err) {
