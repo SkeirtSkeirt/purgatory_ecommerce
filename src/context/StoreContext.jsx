@@ -383,7 +383,7 @@ export const StoreProvider = ({ children }) => {
           .from('orders')
           .select('*, items:order_items(*)')
           .order('created_at', { ascending: false });
-        if (!oErr && ords && ords.length > 0) {
+        if (!oErr && Array.isArray(ords)) {
           setOrders(ords);
         }
       } catch (err) {
@@ -781,14 +781,10 @@ export const StoreProvider = ({ children }) => {
     );
   };
 
-  // Scoped Orders: returns orders strictly belonging to the active customer
+  // Scoped Orders: returns orders strictly belonging to the active customer UUID
   const userOrders = useMemo(() => {
-    if (!currentUser) return [];
-    return orders.filter(
-      o =>
-        (o.customer_email && o.customer_email.toLowerCase() === currentUser.email.toLowerCase()) ||
-        (o.user_id && o.user_id === currentUser.id)
-    );
+    if (!currentUser?.id) return [];
+    return orders.filter(o => o.user_id && o.user_id === currentUser.id);
   }, [orders, currentUser]);
 
   // Guest order lookup helper
