@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Ruler, Check, CaretDown, CaretUp, Bag, Clock } from '@phosphor-icons/react';
+import { ArrowLeft, Ruler, Check, CaretDown, CaretUp, Bag, Clock, TShirt } from '@phosphor-icons/react';
 import { useStore } from '../context/StoreContext';
 import { resolveProductImageUrl } from '../lib/supabase';
 import { calculateEffectiveProductPrice, formatCurrency, formatCountdown } from '../lib/pricing';
 import SizeChartModal from '../components/SizeChartModal';
 import StickyMobileBar from '../components/StickyMobileBar';
+import VirtualTryOnDrawer from '../components/VirtualTryOnDrawer';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -49,6 +50,7 @@ export default function ProductDetailPage() {
   const [activeImage, setActiveImage] = useState(product.images?.[0]);
   const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [isVtoOpen, setIsVtoOpen] = useState(false);
 
   // Accordion state for upfront specs (Material, Fit, Care)
   const [openSpecs, setOpenSpecs] = useState({
@@ -310,9 +312,9 @@ export default function ProductDetailPage() {
               type="button"
               onClick={handleAddToCart}
               disabled={isOutOfStock || isAdding}
-              className={`w-full py-3.5 px-6 rounded-tight text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all min-h-[48px] ${isOutOfStock
+              className={`w-full py-3.5 px-6 rounded-none text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all min-h-[48px] ${isOutOfStock
                 ? 'bg-surface text-muted cursor-not-allowed border border-border'
-                : 'bg-primary text-canvas hover:opacity-90 active:scale-[0.99]'
+                : 'bg-[#1A1918] text-[#F5F3EE] border border-[#1A1918] hover:opacity-90 active:scale-[0.99]'
                 }`}
             >
               <Bag size={18} />
@@ -323,6 +325,17 @@ export default function ProductDetailPage() {
                     ? 'Added to Shopping Bag ✓'
                     : `Add to Bag — ${formatCurrency(product.price)}`}
               </span>
+            </button>
+
+            {/* Virtual Try-On — secondary button paired with Add to Bag (same height, 1px ink border) */}
+            <button
+              type="button"
+              onClick={() => setIsVtoOpen(true)}
+              className="mt-3 w-full py-3.5 px-6 rounded-none border border-[#1A1918] bg-[#F5F3EE] text-[#1A1918] text-xs font-semibold uppercase tracking-wider hover:bg-[#EBE8E1] transition-colors min-h-[48px] flex items-center justify-center gap-2"
+              aria-label="Try this garment on with your photo"
+            >
+              <TShirt size={15} weight="light" />
+              <span>Try On Fit</span>
             </button>
           </div>
 
@@ -387,6 +400,15 @@ export default function ProductDetailPage() {
         isOpen={isSizeChartOpen}
         onClose={() => setIsSizeChartOpen(false)}
         category={product.category}
+      />
+
+      {/* Virtual Try-On Drawer */}
+      <VirtualTryOnDrawer
+        isOpen={isVtoOpen}
+        onClose={() => setIsVtoOpen(false)}
+        product={product}
+        selectedColor={selectedColor}
+        selectedSize={selectedSize}
       />
 
       {/* Sticky Mobile "Add to Cart" Bar */}

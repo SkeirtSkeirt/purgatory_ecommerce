@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, ArrowDown, Flame, ShieldCheck,
-  Truck, CreditCard, Tag, ArrowUpRight, Package,
-  Scissors, ArrowsClockwise
+  Truck, CreditCard, Tag, ArrowUpRight, Package
 } from '@phosphor-icons/react';
 import { useStore } from '../context/StoreContext';
 import { brandConfig } from '../config/brand';
@@ -12,6 +11,15 @@ import ProductCard from '../components/ProductCard';
 export default function LandingPage() {
   const { products, saleConfig } = useStore();
   const [activeTab, setActiveTab] = useState('All');
+
+  // Interactive VTO Showcase state
+  const [vtoIndex, setVtoIndex] = useState(0);
+  const [vtoMode, setVtoMode] = useState('preview'); // 'base' | 'preview'
+  const vtoGarments = [
+    { id: '01', label: 'Falling Flames Heavy Hoodie', base: '/products/img1-front.png', preview: '/products/img1-back.png' },
+    { id: '02', label: '240GSM Boxy Tee',              base: '/products/img2-front.png', preview: '/products/img2-back.png' },
+    { id: '03', label: 'Archival Wash Longsleeve',    base: '/products/img3-front.png', preview: '/products/img3-back.png' },
+  ];
 
   // Curated pieces for the drop preview
   const filteredFeatured = activeTab === 'All'
@@ -231,149 +239,101 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. MANIFESTO & HEAVYWEIGHT DISCIPLINE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 border-b border-border">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-          {/* Left Column: Editorial Philosophy & Technical Matrix */}
-          <div className="lg:col-span-5 flex flex-col justify-between">
+      {/* 6. INTERACTIVE VTO SHOWCASE */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-y border-border">
+        <div className="grid grid-cols-1 lg:grid-cols-[45%_55%] gap-10 lg:gap-14 py-20 sm:py-28 items-stretch">
+          {/* Left Column (45%) — Editorial Brief + Garment Tabs + CTA */}
+          <div className="flex flex-col justify-between">
             <div>
-             
-              <h2 className="text-3xl sm:text-4xl font-bold text-primary mt-4 uppercase tracking-tight leading-[1.1]">
-                Constructed For Longevity, Weight & Form
+              <h2 className="mt-4 text-3xl sm:text-4xl font-bold uppercase tracking-tight text-primary leading-[1.05] rounded-none">
+                Verify Drape &amp; Proportion Before You Buy
               </h2>
-              <p className="text-xs sm:text-sm text-muted mt-5 leading-relaxed">
-                Mainstream fast fashion relies on 160–180 GSM fabrics that twist and degrade in tropical heat and wash cycles. We engineered Purgatory on uncompromising heavyweight principles: deliberate architectural drape that never clings, and reinforced collars that never sag.
+              <p className="mt-5 text-sm text-muted leading-relaxed max-w-md">
+                Upload a single front-facing photo — or start from one of our preset frames — and the fitting engine maps each piece&rsquo;s exact drop-shoulder and boxy proportions directly onto your body. No size charts, no guesswork, no returns.
               </p>
+
+              {/* Interactive Garment Tabs — stacked rows, hairline dividers, no rounded corners */}
+              <div className="mt-8 border border-border rounded-none bg-surface/30">
+                {vtoGarments.map((g, i) => {
+                  const active = i === vtoIndex;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setVtoIndex(i)}
+                      aria-pressed={active}
+                      className={`w-full flex items-center justify-between gap-4 px-5 py-4 text-left font-mono text-[11px] sm:text-xs uppercase tracking-wider transition-colors rounded-none border-b border-border last:border-b-0 ${
+                        active
+                          ? 'bg-primary text-canvas'
+                          : 'bg-transparent text-muted hover:bg-canvas/60 hover:text-primary'
+                      }`}
+                    >
+                      <span className="flex items-center gap-4 min-w-0">
+                        <span className={active ? 'text-canvas/60' : 'text-muted/50'}>
+                          {g.id}
+                        </span>
+                        <span className="font-semibold truncate">{g.label}</span>
+                      </span>
+                      <ArrowRight
+                        size={14}
+                        className={active ? 'text-canvas shrink-0' : 'text-muted/50 shrink-0'}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Atelier Technical Spec Matrix */}
-            <div className="mt-8 border border-border rounded-card bg-surface/50 backdrop-blur-sm overflow-hidden shadow-sm">
-              <div className="px-5 py-3 border-b border-border bg-surface flex items-center justify-between">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-primary">
-                  Technical Specification
-                </span>
-                <span className="text-[10px] font-mono text-[#C43C30] font-semibold uppercase tracking-widest">
-                  Atelier MNL
-                </span>
-              </div>
-              <div className="divide-y divide-border/60 text-xs font-mono">
-                <div className="px-5 py-3.5 flex items-center justify-between hover:bg-canvas/50 transition-colors">
-                  <span className="text-muted uppercase tracking-wider text-[11px]">Base Fabric</span>
-                  <span className="font-semibold text-primary">240 GSM Combed Ring-Spun Cotton</span>
-                </div>
-                <div className="px-5 py-3.5 flex items-center justify-between hover:bg-canvas/50 transition-colors">
-                  <span className="text-muted uppercase tracking-wider text-[11px]">Collar Rib</span>
-                  <span className="font-semibold text-primary">32mm 1x1 High-Tension Ribbed</span>
-                </div>
-                <div className="px-5 py-3.5 flex items-center justify-between hover:bg-canvas/50 transition-colors">
-                  <span className="text-muted uppercase tracking-wider text-[11px]">Treatment</span>
-                  <span className="font-semibold text-primary">Pre-Shrunk Cold Enzyme Wash</span>
-                </div>
-                <div className="px-5 py-3.5 flex items-center justify-between hover:bg-canvas/50 transition-colors">
-                  <span className="text-muted uppercase tracking-wider text-[11px]">Sewing Spec</span>
-                  <span className="font-semibold text-primary">Twin-Needle Topstitched Hems</span>
-                </div>
-              </div>
+            {/* Primary CTA — full-width, sharp */}
+            <div className="mt-8">
+              <Link
+                to="/catalogue"
+                className="inline-flex w-full items-center justify-center gap-2 px-6 py-3.5 bg-primary text-canvas text-xs font-bold uppercase tracking-widest rounded-none hover:bg-primary/90 transition-colors min-h-[44px]"
+              >
+                <span>Try On In Catalogue</span>
+                <ArrowRight size={15} />
+              </Link>
             </div>
           </div>
 
-          {/* Right Column: 4 Architectural Pillars */}
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {/* Pillar 01 */}
-            <div className="group relative p-6 sm:p-7 bg-surface border border-border rounded-card hover:border-primary/50 transition-all duration-300 hover:shadow-[0_8px_30px_rgba(0,0,0,0.04)] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-2xl font-mono font-bold text-muted/30 group-hover:text-primary transition-colors">
-                    01
-                  </span>
-                  <div className="w-8 h-8 rounded-tight bg-canvas border border-border flex items-center justify-center text-primary group-hover:border-primary/40 transition-colors">
-                    <Scissors size={15} />
-                  </div>
-                </div>
-                <h3 className="text-sm font-bold text-primary uppercase tracking-wider">
-                  Drop-Shoulder Geometry
-                </h3>
-                <p className="text-xs text-muted mt-2.5 leading-relaxed">
-                  Elongated shoulder lines paired with a tailored torso proportion. Sits broad and commanding on the chest with a clean boxy silhouette, eliminating excess pooling fabric.
-                </p>
-              </div>
-              <div className="mt-6 pt-3 border-t border-border/60 flex items-center justify-between text-[10px] font-mono text-muted uppercase tracking-widest">
-                <span>CUT PROFILE</span>
-                <span className="text-primary font-semibold">RELAXED BOXY</span>
-              </div>
+          {/* Right Column (55%) — Editorial 3:4 Viewport */}
+          <div className="relative w-full aspect-[3/4] border border-border rounded-none overflow-hidden bg-surface">
+            <img
+              src={vtoMode === 'base' ? vtoGarments[vtoIndex].base : vtoGarments[vtoIndex].preview}
+              alt={`${vtoGarments[vtoIndex].label} — ${vtoMode === 'base' ? 'Base Frame' : 'VTO Preview'}`}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+
+            {/* Top-right sharp toggle inside the frame */}
+            <div
+              className="absolute top-3 right-3 inline-flex rounded-none border border-border bg-canvas font-mono text-[10px] uppercase tracking-widest select-none"
+              role="group"
+              aria-label="Preview mode"
+            >
+              <button
+                type="button"
+                onClick={() => setVtoMode('base')}
+                aria-pressed={vtoMode === 'base'}
+                className={`px-3 py-1.5 rounded-none transition-colors ${
+                  vtoMode === 'base' ? 'bg-primary text-canvas' : 'bg-canvas text-muted hover:text-primary'
+                }`}
+              >
+                [ Base Frame ]
+              </button>
+              <span className="w-px self-stretch bg-border" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => setVtoMode('preview')}
+                aria-pressed={vtoMode === 'preview'}
+                className={`px-3 py-1.5 rounded-none transition-colors ${
+                  vtoMode === 'preview' ? 'bg-primary text-canvas' : 'bg-canvas text-muted hover:text-primary'
+                }`}
+              >
+                [ VTO Preview ]
+              </button>
             </div>
 
-            {/* Pillar 02 */}
-            <div className="group relative p-6 sm:p-7 bg-surface border border-border rounded-card hover:border-primary/50 transition-all duration-300 hover:shadow-[0_8px_30px_rgba(0,0,0,0.04)] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-2xl font-mono font-bold text-muted/30 group-hover:text-primary transition-colors">
-                    02
-                  </span>
-                  <div className="w-8 h-8 rounded-tight bg-canvas border border-border flex items-center justify-center text-primary group-hover:border-primary/40 transition-colors">
-                    <ArrowsClockwise size={15} />
-                  </div>
-                </div>
-                <h3 className="text-sm font-bold text-primary uppercase tracking-wider">
-                  Cold Enzyme Wash
-                </h3>
-                <p className="text-xs text-muted mt-2.5 leading-relaxed">
-                  Pre-shrunk through low-temperature enzyme tumbling to eliminate post-purchase shrinkage. The dry-touch yarn softens and patinas organically with every wear cycle.
-                </p>
-              </div>
-              <div className="mt-6 pt-3 border-t border-border/60 flex items-center justify-between text-[10px] font-mono text-muted uppercase tracking-widest">
-                <span>HAND-FEEL</span>
-                <span className="text-primary font-semibold">DRY-TOUCH VINTAGE</span>
-              </div>
-            </div>
-
-            {/* Pillar 03 */}
-            <div className="group relative p-6 sm:p-7 bg-surface border border-border rounded-card hover:border-primary/50 transition-all duration-300 hover:shadow-[0_8px_30px_rgba(0,0,0,0.04)] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-2xl font-mono font-bold text-muted/30 group-hover:text-primary transition-colors">
-                    03
-                  </span>
-                  <div className="w-8 h-8 rounded-tight bg-canvas border border-border flex items-center justify-center text-primary group-hover:border-primary/40 transition-colors">
-                    <ShieldCheck size={15} />
-                  </div>
-                </div>
-                <h3 className="text-sm font-bold text-primary uppercase tracking-wider">
-                  32mm High-Tension Collar
-                </h3>
-                <p className="text-xs text-muted mt-2.5 leading-relaxed">
-                  Engineered with heavy-gauge 1x1 cotton ribbing reinforced by double-needle edge stitching. Eliminates neck roll and collar distortion even under humid tropical wear.
-                </p>
-              </div>
-              <div className="mt-6 pt-3 border-t border-border/60 flex items-center justify-between text-[10px] font-mono text-muted uppercase tracking-widest">
-                <span>CONSTRUCTION</span>
-                <span className="text-primary font-semibold">ANTI-SAG RIB</span>
-              </div>
-            </div>
-
-            {/* Pillar 04: Screenprint Durability */}
-            <div className="group relative p-6 sm:p-7 bg-surface border border-border rounded-card hover:border-primary/50 transition-all duration-300 hover:shadow-[0_8px_30px_rgba(0,0,0,0.04)] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-2xl font-mono font-bold text-muted/30 group-hover:text-primary transition-colors">
-                    04
-                  </span>
-                  <div className="w-8 h-8 rounded-tight bg-canvas border border-border flex items-center justify-center text-primary group-hover:border-primary/40 transition-colors">
-                    <Flame size={15} />
-                  </div>
-                </div>
-                <h3 className="text-sm font-bold text-primary uppercase tracking-wider">
-                  Cured Archival Screenprint
-                </h3>
-                <p className="text-xs text-muted mt-2.5 leading-relaxed">
-                  High-definition soft-hand discharge and plastisol inks heat-cured directly into the cotton knit. Maintains razor-sharp graphic fidelity without peeling, cracking, or stiffening.
-                </p>
-              </div>
-              <div className="mt-6 pt-3 border-t border-border/60 flex items-center justify-between text-[10px] font-mono text-muted uppercase tracking-widest">
-                <span>INK FINISH</span>
-                <span className="text-primary font-semibold">ZERO-CRACK DISCHARGE</span>
-              </div>
-            </div>
+  
           </div>
         </div>
       </section>

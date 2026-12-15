@@ -144,3 +144,87 @@
 .animate-tagline-slide {
   animation: taglineSlide 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Virtual Try-On loading mark — hand-animated falling-flames fire.
+   The mark is drawn in two layers like a flip-book: a calm base flame
+   and a hotter “lick” pose that fades in and out on the same beat,
+   so the fire changes shape instead of merely shaking. */
+@keyframes vtoFlameBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+.vto-flame-wrap {
+  animation: vtoFlameBob 3.4s ease-in-out infinite;
+}
+
+@keyframes vtoFlameBase {
+  0%, 100% { transform: scaleY(1) skewX(0deg); opacity: 0.92; }
+  35% { transform: scaleY(1.025) skewX(-0.7deg); opacity: 1; }
+  70% { transform: scaleY(0.985) skewX(0.8deg); opacity: 0.86; }
+}
+
+.vto-flame-base {
+  transform-origin: bottom center;
+  animation: vtoFlameBase 2.3s ease-in-out infinite;
+}
+
+/* Second pose — stretched and leaning the other way, surfaced briefly */
+@keyframes vtoFlameLick {
+  0%, 38% { opacity: 0; transform: scaleY(1.01) skewX(0.4deg); }
+  46%, 58% { opacity: 0.85; transform: scaleY(1.075) skewX(1.7deg); }
+  68%, 100% { opacity: 0; transform: scaleY(1.02) skewX(-0.8deg); }
+}
+
+.vto-flame-lick {
+  transform-origin: bottom center;
+  animation: vtoFlameLick 2.3s ease-in-out infinite;
+}
+
+/* Embers drifting off the flame line (falling-flames brand motif) */
+@keyframes vtoEmberFallL {
+  0% { transform: translate(0, -6px); opacity: 0; }
+  25% { opacity: 0.6; }
+  100% { transform: translate(-4px, 24px); opacity: 0; }
+}
+
+@keyframes vtoEmberFallR {
+  0% { transform: translate(0, -6px); opacity: 0; }
+  25% { opacity: 0.55; }
+  100% { transform: translate(4px, 22px); opacity: 0; }
+}
+
+.vto-ember {
+  animation: vtoEmberFallL 2.8s ease-out infinite;
+}
+
+.vto-ember-r {
+  animation-name: vtoEmberFallR;
+}
+
+.vto-ember-1 { animation-delay: 0.45s; }
+.vto-ember-2 { animation-delay: 0.95s; }
+.vto-ember-3 { animation-delay: 1.5s; }
+.vto-ember-4 { animation-delay: 2.1s; }
+
+/* Indeterminate hairline sweep for the VTO progress rule */
+@keyframes vtoHairlineSlide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(320%); }
+}
+
+.vto-hairline-slide {
+  animation: vtoHairlineSlide 2.4s cubic-bezier(0.4, 0.1, 0.3, 1) infinite;
+}
+
+/* Respect shoppers who opted out of motion — the mark stays a still print */
+@media (prefers-reduced-motion: reduce) {
+  .vto-flame-wrap,
+  .vto-flame-base,
+  .vto-flame-lick,
+  .vto-ember,
+  .vto-hairline-slide {
+    animation: none;
+  }
+  .vto-flame-lick { opacity: 0; }
+}

@@ -33,6 +33,9 @@ build/
 .env.production.local
 *.local
 
+# Supabase CLI scratch
+supabase/.temp/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

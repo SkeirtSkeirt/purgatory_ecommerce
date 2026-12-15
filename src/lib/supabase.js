@@ -37,6 +37,17 @@ export const resolveProductImageUrl = (imagePath, bucket = 'product-images') => 
     return imagePath;
   }
 
+  // Direct mapping: every /products/<filename> path lives at the root of the
+  // public `product-images` Supabase Storage bucket, so resolve it straight
+  // to <SUPABASE_URL>/storage/v1/object/public/product-images/<filename>.
+  if (imagePath.startsWith('/products/') && isSupabaseConfigured && supabase) {
+    const filename = imagePath.replace(/^\/products\//, '');
+    if (filename) {
+      const { data } = supabase.storage.from(bucket).getPublicUrl(filename);
+      if (data?.publicUrl) return data.publicUrl;
+    }
+  }
+
   // If Supabase is configured and image is a storage object name
   if (isSupabaseConfigured && supabase && !imagePath.startsWith('/')) {
     const { data } = supabase.storage.from(bucket).getPublicUrl(imagePath);
