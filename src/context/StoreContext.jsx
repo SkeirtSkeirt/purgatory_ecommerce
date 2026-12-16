@@ -58,11 +58,14 @@ export const formatFullName = (first = '', mi = '', last = '') => {
 export const StoreProvider = ({ children }) => {
   // Products and inventory with automatic version sync for real product images
   const [products, setProducts] = useState(() => {
-    const CURRENT_VERSION = 'v5_only_6_garments';
+    const CURRENT_VERSION = 'v6_broken_size_run_seeds';
     const version = localStorage.getItem('purgatory_products_version');
     if (version !== CURRENT_VERSION) {
       localStorage.setItem('purgatory_products_version', CURRENT_VERSION);
       localStorage.setItem('purgatory_products', JSON.stringify(initialData.products));
+      // Fresh re-seed: drop stale per-variant stock overrides so they cannot
+      // mask the seeded inventory (incl. the broken size-run demo data).
+      localStorage.removeItem('purgatory_stock_overrides');
       return initialData.products || [];
     }
     const saved = localStorage.getItem('purgatory_products');
