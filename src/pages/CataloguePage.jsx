@@ -51,6 +51,10 @@ export default function CataloguePage() {
       }
       return true;
     }).sort((a, b) => {
+      // Push out-of-stock items to the bottom
+      const aSoldOut = !a.variants?.some(v => v.stock_count > 0) ? 1 : 0;
+      const bSoldOut = !b.variants?.some(v => v.stock_count > 0) ? 1 : 0;
+      if (aSoldOut !== bSoldOut) return aSoldOut - bSoldOut;
       if (sortBy === 'price-asc') return a.price - b.price;
       if (sortBy === 'price-desc') return b.price - a.price;
       if (sortBy === 'name') return a.name.localeCompare(b.name);

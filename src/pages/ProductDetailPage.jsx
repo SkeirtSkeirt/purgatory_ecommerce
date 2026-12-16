@@ -93,6 +93,7 @@ export default function ProductDetailPage() {
 
   const isOutOfStock = !currentVariant || currentVariant.stock_count === 0;
   const isLowStock = currentVariant && currentVariant.stock_count > 0 && currentVariant.stock_count <= 5;
+  const isFullySoldOut = !product.variants?.some(v => v.stock_count > 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-28 md:pb-16">
@@ -142,7 +143,7 @@ export default function ProductDetailPage() {
             <img
               src={resolveProductImageUrl(activeImage || product.images?.[0])}
               alt={product.name}
-              className="w-full h-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-105"
+              className={`w-full h-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-105 ${isFullySoldOut ? 'opacity-50' : ''}`}
             />
           </div>
         </div>
@@ -161,12 +162,13 @@ export default function ProductDetailPage() {
               {(() => {
                 const { currentPrice, originalPrice, isOnSale, discountPercent, saleEndsAt } = calculateEffectiveProductPrice(product, saleConfig);
                 const countdown = saleEndsAt ? formatCountdown(saleEndsAt - now) : null;
+                const showSale = isOnSale && !isFullySoldOut;
                 return (
                   <>
-                    <span className={`text-xl sm:text-2xl font-semibold tabular-nums ${isOnSale ? 'text-[#C43C30]' : 'text-primary'}`}>
-                      {formatCurrency(currentPrice)}
+                    <span className={`text-xl sm:text-2xl font-semibold tabular-nums ${showSale ? 'text-[#C43C30]' : 'text-primary'}`}>
+                      {formatCurrency(showSale ? currentPrice : (originalPrice || currentPrice))}
                     </span>
-                    {isOnSale && (
+                    {showSale && (
                       <>
                         <span className="text-sm text-muted/60 line-through tabular-nums">
                           {formatCurrency(originalPrice)}
@@ -307,11 +309,13 @@ export default function ProductDetailPage() {
             >
               <Bag size={18} />
               <span>
-                {isOutOfStock
-                  ? 'Sold Out'
-                  : isAdding
-                    ? 'Added to Shopping Bag ✓'
-                    : `Add to Bag — ${formatCurrency(product.price)}`}
+                {isFullySoldOut
+                  ? 'Out of Stock'
+                  : isOutOfStock
+                    ? 'Sold Out'
+                    : isAdding
+                      ? 'Added to Shopping Bag ✓'
+                      : `Add to Bag — ${formatCurrency(product.price)}`}
               </span>
             </button>
 
@@ -406,6 +410,7 @@ export default function ProductDetailPage() {
         onAddToCart={handleAddToCart}
         onTryOn={() => setIsVtoOpen(true)}
         isAdding={isAdding}
+        isFullySoldOut={isFullySoldOut}
       />
     </div>
   );

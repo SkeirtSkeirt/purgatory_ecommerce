@@ -19,6 +19,8 @@ export default function ProductCard({ product }) {
 
   const [now, setNow] = useState(() => Date.now());
   const { currentPrice, originalPrice, isOnSale, discountPercent, saleEndsAt } = calculateEffectiveProductPrice(product, saleConfig);
+  const isFullySoldOut = !product.variants?.some(v => v.stock_count > 0);
+  const showSale = isOnSale && !isFullySoldOut;
 
   useEffect(() => {
     if (!saleEndsAt) return;
@@ -47,7 +49,7 @@ export default function ProductCard({ product }) {
   const showBack = (isHovered && backImage) || activeImageIndex === 1;
 
   return (
-    <div className="group flex flex-col">
+    <div className="group flex flex-col relative">
       {/* 1. Full-Garment Image Container (Dual-Layer Silky Smooth Crossfade) */}
       <Link
         to={`/product/${product.slug}`}
@@ -83,7 +85,7 @@ export default function ProductCard({ product }) {
         )}
 
         {/* Top-Left Diagonal Corner Sale Ribbon */}
-        {isOnSale && (
+        {showSale && (
           <>
             <div className="absolute top-4 -left-9 z-10 w-32 -rotate-45 bg-[#C43C30] text-[#FAF9F7] text-[10px] font-sans font-bold uppercase tracking-wider text-center py-1 shadow-sm pointer-events-none">
               SALE -{discountPercent}%
@@ -95,6 +97,13 @@ export default function ProductCard({ product }) {
               </div>
             )}
           </>
+        )}
+
+        {/* Out of Stock diagonal ribbon */}
+        {isFullySoldOut && (
+          <div className="absolute top-6 -left-7 z-10 w-40 -rotate-45 bg-[#1C1C1B] text-[#FAF9F7] text-[10px] font-sans font-bold uppercase tracking-wide text-center py-1 whitespace-nowrap shadow-sm pointer-events-none">
+            Out of Stock
+          </div>
         )}
       </Link>
 
@@ -113,13 +122,13 @@ export default function ProductCard({ product }) {
 
           {/* 3. Price Display */}
           <div className="flex items-center gap-2 shrink-0 tabular-nums">
-            {isOnSale && (
+            {showSale && (
               <span className="text-xs text-muted/60 line-through">
                 {formatCurrency(originalPrice)}
               </span>
             )}
-            <span className={`text-sm font-medium ${isOnSale ? 'text-[#C43C30] font-semibold' : 'text-muted'}`}>
-              {formatCurrency(currentPrice)}
+            <span className={`text-sm font-medium ${showSale ? 'text-[#C43C30] font-semibold' : 'text-muted'}`}>
+              {formatCurrency(showSale ? currentPrice : (originalPrice || currentPrice))}
             </span>
           </div>
         </div>

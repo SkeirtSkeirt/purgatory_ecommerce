@@ -17,7 +17,8 @@ export default function StickyMobileBar({
   selectedVariant,
   onAddToCart,
   onTryOn,
-  isAdding
+  isAdding,
+  isFullySoldOut
 }) {
   if (!product || !selectedVariant) return null;
 
@@ -68,10 +69,12 @@ export default function StickyMobileBar({
           >
             <Bag size={14} className="shrink-0" />
             <span className="truncate">
-              {isOutOfStock
+              {isFullySoldOut
+                ? 'Out of Stock'
+                : isOutOfStock
                 ? 'Sold Out'
                 : isAdding
-                ? 'Added ✓'
+                ? 'Added \u2713'
                 : 'Add to Bag'}
             </span>
           </button>
