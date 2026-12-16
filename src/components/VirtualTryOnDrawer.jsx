@@ -596,20 +596,22 @@ export default function VirtualTryOnDrawer({
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden overscroll-none">
-      {/* Backdrop — warm ink at 40% over paper, never pure black */}
+      {/* Backdrop — warm ink at 40% over paper, never pure black.
+          On phones the fitting room is a whole page, so the backdrop is
+          uncovered (and non-tappable) rather than a sliver at the edge. */}
       <div
-        className="absolute inset-0 bg-[#1A1918]/40 touch-none"
+        className="absolute inset-0 bg-[#1A1918]/40 touch-none md:hidden"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Panel */}
-      <div className="fixed inset-y-0 right-0 flex max-w-full pl-6 sm:pl-10">
+      {/* Panel — full-bleed on mobile (no left peek), side drawer from md up */}
+      <div className="fixed inset-y-0 right-0 flex max-w-full md:pl-10">
         <aside
           role="dialog"
           aria-modal="true"
           aria-label={`Try on ${product.name}`}
-          className="w-screen max-w-md sm:max-w-lg bg-[#F5F3EE] border-l border-[#D6D2C9] flex flex-col rounded-none"
+          className="w-screen max-w-none md:max-w-md lg:max-w-lg bg-[#F5F3EE] border-l border-transparent md:border-[#D6D2C9] flex flex-col rounded-none"
         >
           {/* Header — garment title and close, one clean row */}
           <header className="px-5 py-4 border-b border-[#D6D2C9] flex items-center justify-between gap-4 shrink-0">
@@ -661,7 +663,7 @@ export default function VirtualTryOnDrawer({
                     <span className="flex items-center gap-2 min-w-0">
                       <TShirt size={14} weight="light" className="shrink-0 text-[#F5F3EE]" />
                       <span className="truncate text-[12px] font-medium tracking-wide text-[#F5F3EE]">
-                        Virtual try-on · front fit preview
+                        Virtual try-on 
                       </span>
                     </span>
                     <span className="shrink-0 text-[11px] text-[#F5F3EE]/65">

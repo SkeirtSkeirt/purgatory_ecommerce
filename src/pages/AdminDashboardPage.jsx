@@ -6,6 +6,7 @@ import {
 } from '@phosphor-icons/react';
 import { useStore } from '../context/StoreContext';
 import { exportToCSV, exportToXLSX, exportToXML, exportToTSV } from '../lib/exportUtils';
+import { detectBrokenSizeRuns } from '../lib/sizeSkewEngine';
 import ConsignmentTrackingModal from '../components/ConsignmentTrackingModal';
 
 // Modular Tab Components
@@ -37,6 +38,26 @@ export default function AdminDashboardPage() {
 
   const handleTabChange = (newTab) => {
     setSearchParams({ tab: newTab });
+  };
+
+  // Broken size runs (dead-stock detection) + staged promo hand-off to the
+  // Promotions tab. Staging only carries the pre-fill payload into the promo
+  // form; nothing is published until the admin submits there.
+  const brokenSizeRuns = useMemo(() => detectBrokenSizeRuns(products), [products]);
+  const [stagedPromo, setStagedPromo] = useState(null);
+
+  const handleStageFlashPromo = (flagged) => {
+    if (!flagged) return;
+    const strandedSummary = flagged.strandedSizes.map(s => `${s.size}×${s.qty}`).join(', ');
+    setStagedPromo({
+      productId: flagged.productId,
+      title: flagged.title,
+      sku: flagged.sku,
+      discountPercent: flagged.suggestedDiscountPct,
+      durationMinutes: 60,
+      note: `Broken Size Clearance (${strandedSummary})`
+    });
+    handleTabChange('promotions');
   };
 
   // 3 Shared Interactive Filters (for Overview tab & Data exports)
@@ -380,6 +401,8 @@ export default function AdminDashboardPage() {
             orderStatusData={orderStatusData}
             inventoryStockData={inventoryStockData}
             onNavigateToTab={handleTabChange}
+            brokenSizeRuns={brokenSizeRuns}
+            onStageFlashPromo={handleStageFlashPromo}
           />
         )}
 
@@ -417,6 +440,8 @@ export default function AdminDashboardPage() {
             setCoupons={setCoupons}
             products={products}
             updateProductSale={updateProductSale}
+            stagedPromo={stagedPromo}
+            onClearStagedPromo={() => setStagedPromo(null)}
           />
         )}
       </div>

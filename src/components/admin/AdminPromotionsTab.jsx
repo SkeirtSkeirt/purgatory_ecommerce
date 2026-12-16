@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Plus, Trash, Check, Clock
+  Plus, Trash, Check, Clock, X, Tag
 } from '@phosphor-icons/react';
 import { formatCurrency, calculateEffectiveProductPrice, formatCountdown } from '../../lib/pricing';
 
@@ -10,13 +10,28 @@ export default function AdminPromotionsTab({
   coupons,
   setCoupons,
   products,
-  updateProductSale
+  updateProductSale,
+  stagedPromo,
+  onClearStagedPromo
 }) {
   const [newCode, setNewCode] = useState('');
   const [newDiscount, setNewDiscount] = useState('15');
   const [newLabel, setNewLabel] = useState('');
   const [couponSuccess, setCouponSuccess] = useState('');
   const [now, setNow] = useState(() => Date.now());
+
+  // Staged broken-size-run promo: pre-filled but NOT published until the admin
+  // confirms here. Local editable mirrors of the incoming payload.
+  const [stageDiscount, setStageDiscount] = useState('15');
+  const [stageDuration, setStageDuration] = useState(60);
+  const [stageNote, setStageNote] = useState('');
+
+  useEffect(() => {
+    if (!stagedPromo) return;
+    setStageDiscount(String(stagedPromo.discountPercent ?? 15));
+    setStageDuration(Number(stagedPromo.durationMinutes) || 60);
+    setStageNote(stagedPromo.note || '');
+  }, [stagedPromo]);
 
   const hasActiveTimers = products.some(p => p.sale_ends_at && p.sale_ends_at > now);
 
@@ -56,8 +71,143 @@ export default function AdminPromotionsTab({
     setCoupons(prev => prev.filter(c => c.code !== codeToRemove));
   };
 
+  const handleApplyStagedPromo = () => {
+    if (!stagedPromo) return;
+    const pct = Math.min(Math.max(Number(stageDiscount) || stagedPromo.discountPercent || 15, 5), 90);
+    const mins = Number(stageDuration);
+    updateProductSale(stagedPromo.productId, {
+      isOnSale: true,
+      discountPercent: pct,
+      durationMinutes: Number.isFinite(mins) && mins > 0 ? mins : 60
+    });
+    onClearStagedPromo && onClearStagedPromo();
+  };
+
+  const stagedProduct = stagedPromo
+    ? products.find(p => p.id === stagedPromo.productId)
+    : null;
+  const stagedEndsAt = Date.now() + (Number(stageDuration) || 0) * 60 * 1000;
+
   return (
     <div className="space-y-6 font-sans">
+      {/* 0. STAGED FLASH PROMO (pre-filled from a broken size run) — review,
+          then submit manually. Nothing is published until CONFIRM is clicked. */}
+      {stagedPromo && (
+        <section
+          aria-label="Staged flash promo"
+          className="bg-surface border border-primary/30 rounded-card overflow-hidden"
+        >
+          <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Tag size={18} weight="bold" className="text-primary shrink-0" />
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-primary block">
+                  Staged Flash Promo // Pending Review
+                </span>
+                <span className="text-xs text-muted font-medium">
+                  Pre-filled from a broken size run. Not live until you apply it below.
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onClearStagedPromo && onClearStagedPromo()}
+              className="text-muted hover:text-primary p-1 cursor-pointer"
+              aria-label="Discard staged promo"
+              title="Discard staged promo"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Target product (locked to the flagged SKU) */}
+            <div>
+              <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
+                Target Product
+              </label>
+              <div className="min-h-10 px-3 py-2 bg-canvas border border-border rounded-tight text-xs">
+                <span className="font-bold text-primary block truncate">{stagedPromo.title}</span>
+                <span className="text-muted uppercase font-semibold">
+                  SKU: {stagedPromo.sku}
+                  {stagedProduct ? ` · Base ${formatCurrency(stagedProduct.original_base_price || stagedProduct.compare_at_price || stagedProduct.price)}` : ''}
+                </span>
+              </div>
+            </div>
+
+            {/* Discount percentage */}
+            <div>
+              <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
+                Discount (%)
+              </label>
+              <input
+                type="number"
+                min="5"
+                max="90"
+                value={stageDiscount}
+                onChange={(e) => setStageDiscount(e.target.value)}
+                className="w-full h-10 bg-canvas border border-border rounded-tight px-3 text-xs font-bold text-primary focus:outline-none focus:border-primary tabular-nums"
+              />
+            </div>
+
+            {/* Duration */}
+            <div>
+              <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
+                Duration / Flash Window
+              </label>
+              <div className="flex items-center gap-2">
+                <select
+                  value={String(stageDuration)}
+                  onChange={(e) => setStageDuration(Number(e.target.value))}
+                  className="flex-1 h-10 bg-canvas border border-border rounded-tight px-3 text-xs text-primary focus:outline-none focus:border-primary font-medium cursor-pointer"
+                >
+                  <option value="15">15 minutes</option>
+                  <option value="30">30 minutes</option>
+                  <option value="60">1 hour</option>
+                  <option value="120">2 hours</option>
+                  <option value="1440">24 hours</option>
+                </select>
+                <span className="text-[11px] text-muted font-medium whitespace-nowrap flex items-center gap-1 tabular-nums">
+                  <Clock size={12} weight="bold" /> → {new Date(stagedEndsAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+            </div>
+
+            {/* Promo label / note */}
+            <div>
+              <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
+                Promo Label / Note
+              </label>
+              <input
+                type="text"
+                value={stageNote}
+                onChange={(e) => setStageNote(e.target.value)}
+                className="w-full h-10 bg-canvas border border-border rounded-tight px-3 text-xs text-primary focus:outline-none focus:border-primary font-medium"
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="md:col-span-2 pt-2 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => onClearStagedPromo && onClearStagedPromo()}
+                className="h-10 px-4 rounded-tight text-xs font-semibold uppercase text-muted hover:text-primary transition-colors cursor-pointer"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyStagedPromo}
+                className="h-10 px-5 bg-primary text-canvas rounded-tight text-xs font-semibold uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <Check size={15} weight="bold" />
+                <span>Confirm &amp; Apply Markdown</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* 1. STOREWIDE SALE ENGINE */}
       <div className="p-6 bg-surface border border-border rounded-card shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 border-b border-border gap-4">

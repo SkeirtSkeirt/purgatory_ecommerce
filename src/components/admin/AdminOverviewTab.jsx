@@ -25,10 +25,94 @@ export default function AdminOverviewTab({
   salesByCategoryData,
   orderStatusData,
   inventoryStockData,
-  onNavigateToTab
+  onNavigateToTab,
+  brokenSizeRuns = [],
+  onStageFlashPromo
 }) {
   return (
     <div className="space-y-6 font-sans">
+      {/* 0. BROKEN SIZE RUNS — deterministic dead-stock detection. Rendered
+          only when flagged; utilitarian 1px-bordered panel, no shadows/pills. */}
+      {brokenSizeRuns.length > 0 && (
+        <section
+          aria-label="Broken size runs"
+          className="bg-surface border border-danger/40 rounded-card overflow-hidden"
+        >
+          <div className="px-5 sm:px-6 py-4 border-b border-danger/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 text-danger">
+              <WarningCircle size={18} weight="bold" className="shrink-0" />
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider block">
+                  Broken Size Runs // {brokenSizeRuns.length} SKUS
+                </span>
+                <span className="text-xs text-muted font-medium">
+                  Core sizes sold through while tail sizes sit stranded — candidates for a clearance markdown.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Column headings (desktop) */}
+          <div className="hidden lg:grid grid-cols-[minmax(0,2.2fr)_1.1fr_1.5fr_auto_auto] gap-4 px-6 py-2.5 text-[10px] uppercase tracking-wider text-muted font-bold border-b border-border bg-canvas/50">
+            <span>Product / SKU</span>
+            <span>Out-of-Stock Sizes</span>
+            <span>Stranded Stock</span>
+            <span className="text-center">Suggested Markdown</span>
+            <span className="text-right">Action</span>
+          </div>
+
+          <div className="divide-y divide-border">
+            {brokenSizeRuns.map(item => (
+              <div
+                key={item.productId}
+                className="px-5 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-[minmax(0,2.2fr)_1.1fr_1.5fr_auto_auto] gap-3 lg:gap-4 lg:items-center"
+              >
+                {/* Product identity */}
+                <div className="min-w-0">
+                  <span className="text-sm font-bold text-primary truncate block">{item.title}</span>
+                  <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">SKU: {item.sku}</span>
+                </div>
+
+                {/* Depleted sizes */}
+                <div className="text-xs">
+                  <span className="lg:hidden text-[10px] uppercase tracking-wider text-muted font-bold mr-1">Out:</span>
+                  <span className="text-danger font-semibold tabular-nums">
+                    OUT: {item.depletedSizes.join(', ')}
+                  </span>
+                </div>
+
+                {/* Stranded sizes */}
+                <div className="text-xs">
+                  <span className="lg:hidden text-[10px] uppercase tracking-wider text-muted font-bold mr-1">Stranded:</span>
+                  <span className="text-primary font-semibold tabular-nums">
+                    STRANDED: {item.strandedSizes.map(s => `${s.size} (${s.qty})`).join(', ')}
+                  </span>
+                  <span className="text-muted font-medium"> · {item.totalStranded} units</span>
+                </div>
+
+                {/* Suggested markdown badge (sharp, outline — not a pill) */}
+                <div className="lg:text-center">
+                  <span className="inline-flex items-center h-7 px-2.5 border border-danger/40 rounded-tight text-xs font-bold text-danger tabular-nums bg-canvas">
+                    {item.suggestedDiscountPct}% OFF
+                  </span>
+                </div>
+
+                {/* Stage action */}
+                <div className="lg:text-right">
+                  <button
+                    type="button"
+                    onClick={() => onStageFlashPromo && onStageFlashPromo(item)}
+                    className="w-full lg:w-auto inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-primary text-canvas text-xs font-semibold uppercase tracking-wider rounded-tight hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <span>Stage Flash Promo</span>
+                    <ArrowRight size={13} weight="bold" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {/* 1. GLOBAL FILTER TOOLBAR */}
       <div className="bg-surface border border-border rounded-card p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-2xs">
         <div>

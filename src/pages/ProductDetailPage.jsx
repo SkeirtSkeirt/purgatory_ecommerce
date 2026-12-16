@@ -151,15 +151,7 @@ export default function ProductDetailPage() {
         <div className="lg:col-span-5 flex flex-col">
           {/* Title & Price */}
           <div className="pb-6 border-b border-border">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] uppercase font-mono tracking-widest text-muted">
-                PURGATORY · ARCHIVE
-              </span>
-              <span className="text-border">·</span>
-              <span className="text-[10px] uppercase tracking-wider text-muted font-medium">
-                {product.category}
-              </span>
-            </div>
+           
             <h1 className="text-2xl sm:text-3xl font-semibold text-primary mt-1 tracking-tight">
               {product.name}
             </h1>
@@ -239,11 +231,7 @@ export default function ProductDetailPage() {
 
           {/* Fit-First Size Selector */}
           <div className="py-5 border-b border-border">
-            {/* 1-Line Fit Tag */}
-            <div className="mb-3 p-2.5 bg-surface rounded-input border border-border text-xs text-primary leading-snug">
-              <span className="font-semibold">Fit Note: </span>
-              {product.fit_note}
-            </div>
+            
 
             {/* Size Header with 1-Click Size Chart Modal Trigger */}
             <div className="flex items-center justify-between text-xs mb-3">
@@ -292,7 +280,7 @@ export default function ProductDetailPage() {
             <div className="mt-3 min-h-[20px] text-xs">
               {isOutOfStock ? (
                 <span className="text-danger font-medium flex items-center gap-1">
-                  ● Currently sold out in {selectedColor} ({selectedSize})
+                   Currently sold out in {selectedColor} ({selectedSize})
                 </span>
               ) : isLowStock ? (
                 <span className="text-danger font-medium flex items-center gap-1">
@@ -411,11 +399,12 @@ export default function ProductDetailPage() {
         selectedSize={selectedSize}
       />
 
-      {/* Sticky Mobile "Add to Cart" Bar */}
+      {/* Sticky Mobile "Add to Cart" Bar — also the mobile entry point to the fitting room */}
       <StickyMobileBar
         product={product}
         selectedVariant={currentVariant}
         onAddToCart={handleAddToCart}
+        onTryOn={() => setIsVtoOpen(true)}
         isAdding={isAdding}
       />
     </div>

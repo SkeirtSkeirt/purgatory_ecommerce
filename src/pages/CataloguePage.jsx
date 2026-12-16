@@ -196,17 +196,22 @@ export default function CataloguePage() {
             </button>
           </div>
 
-          {/* Reset Filters */}
-          {hasActiveFilters && (
-            <button
-              onClick={resetFilters}
-              className="px-2.5 py-1.5 text-xs text-muted hover:text-danger flex items-center gap-1 border border-border rounded-input bg-surface transition-colors min-h-[38px]"
-              title="Reset all filters"
-            >
-              <X size={13} />
-              <span>Reset</span>
-            </button>
-          )}
+          {/* Reset Filters — always mounted so its width stays reserved in the
+              wrapping controls row. Toggling `invisible` (not conditional
+              rendering) keeps every other control pinned in place, so nothing
+              reflows when the chip becomes available. visibility:hidden also
+              drops it from the accessibility tree, and disabled removes it from
+              the tab order, so a shopper never lands on a dead chip. */}
+          <button
+            type="button"
+            onClick={resetFilters}
+            disabled={!hasActiveFilters}
+            className={`flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] shrink-0 whitespace-nowrap text-xs text-muted border border-border rounded-input bg-surface transition-colors hover:text-danger ${hasActiveFilters ? '' : 'invisible'}`}
+            title="Reset all filters"
+          >
+            <X size={13} />
+            <span>Reset</span>
+          </button>
         </div>
       </div>
 
