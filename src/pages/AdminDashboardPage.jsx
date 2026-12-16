@@ -1,9 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  ChartLineUp, Receipt, Package, Truck, Tag,
-  DownloadSimple, ArrowCounterClockwise, CaretDown, Check
-} from '@phosphor-icons/react';
+import { CaretDown } from '@phosphor-icons/react';
 import { useStore } from '../context/StoreContext';
 import { exportToCSV, exportToXLSX, exportToXML, exportToTSV } from '../lib/exportUtils';
 import { detectBrokenSizeRuns } from '../lib/sizeSkewEngine';
@@ -16,6 +13,18 @@ import AdminInventoryTab from '../components/admin/AdminInventoryTab';
 import AdminLogisticsTab from '../components/admin/AdminLogisticsTab';
 import AdminPromotionsTab from '../components/admin/AdminPromotionsTab';
 
+// Ledger palette tokens (shared by admin child components)
+export const OPS = {
+  canvas: '#F5F3EE',
+  panel: '#EBE8E1',
+  ink: '#1A1918',
+  meta: '#6E6A63',
+  line: '#D6D2C9',
+  forest: '#2D5A3C',
+  ochre: '#9A6715',
+  terra: '#9E3328'
+};
+
 export default function AdminDashboardPage() {
   const {
     orders,
@@ -25,7 +34,6 @@ export default function AdminDashboardPage() {
     updateVariantStock,
     addNewProduct,
     lowStockVariants,
-    resetToSeedData,
     saleConfig,
     setSaleConfig,
     coupons,
@@ -48,57 +56,67 @@ export default function AdminDashboardPage() {
 
   const handleStageFlashPromo = (flagged) => {
     if (!flagged) return;
-    const strandedSummary = flagged.strandedSizes.map(s => `${s.size}×${s.qty}`).join(', ');
+    const strandedSummary = flagged.strandedSizes.map(s => `${s.size} x${s.qty}`).join(', ');
     setStagedPromo({
       productId: flagged.productId,
       title: flagged.title,
       sku: flagged.sku,
       discountPercent: flagged.suggestedDiscountPct,
       durationMinutes: 60,
-      note: `Broken Size Clearance (${strandedSummary})`
+      note: `Broken size clearance (${strandedSummary})`
     });
     handleTabChange('promotions');
   };
 
-  // 3 Shared Interactive Filters (for Overview tab & Data exports)
+  // Shared interactive filters (Overview tab + exports stay bound to these)
   const [dateFilter, setDateFilter] = useState('30'); // '7' | '14' | '30' | 'all'
-  const [categoryFilter, setCategoryFilter] = useState('All'); // 'All' | 'Tops' | 'Bottoms' | 'Outerwear' | 'Footwear'
-  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'delivered' | 'shipped' | 'pending' | 'refunded'
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
 
   // Export dropdown state
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState('');
   const [selectedAdminTrackingOrder, setSelectedAdminTrackingOrder] = useState(null);
 
-  // Filtered Orders Dataset (Linked across charts + exports)
+  // Warehouse totals for the KPI strip
+  const unitsInStock = useMemo(
+    () => products.reduce(
+      (sum, p) => sum + (p.variants?.reduce((s, v) => s + Number(v.stock_count || 0), 0) || 0),
+      0
+    ),
+    [products]
+  );
+  const strandedUnits = useMemo(
+    () => brokenSizeRuns.reduce((s, r) => s + r.totalStranded, 0),
+    [brokenSizeRuns]
+  );
+  const unfulfilledCount = useMemo(
+    () => orders.filter(o => o.status !== 'delivered' && o.status !== 'refunded').length,
+    [orders]
+  );
+  const inTransitCount = useMemo(
+    () => orders.filter(o => o.status === 'shipped' || o.status === 'out_for_delivery').length,
+    [orders]
+  );
+
+  // Filtered orders dataset (linked across charts + exports)
   const filteredOrders = useMemo(() => {
     const now = new Date();
     const daysLimit = dateFilter === 'all' ? Infinity : parseInt(dateFilter, 10);
     const cutoffDate = new Date(now.getTime() - daysLimit * 24 * 60 * 60 * 1000);
 
     return orders.filter(order => {
-      // 1. Date filter
       const orderDate = new Date(order.created_at);
-      if (dateFilter !== 'all' && orderDate < cutoffDate) {
-        return false;
-      }
-
-      // 2. Status filter
-      if (statusFilter !== 'All' && order.status !== statusFilter) {
-        return false;
-      }
-
-      // 3. Category filter
+      if (dateFilter !== 'all' && orderDate < cutoffDate) return false;
+      if (statusFilter !== 'All' && order.status !== statusFilter) return false;
       if (categoryFilter !== 'All') {
         const hasCategoryItem = order.items?.some(it => it.category === categoryFilter);
         if (!hasCategoryItem) return false;
       }
-
       return true;
     });
   }, [orders, dateFilter, statusFilter, categoryFilter]);
 
-  // Overall KPI Metrics
   const totalRevenue = useMemo(() => {
     return filteredOrders
       .filter(o => o.status !== 'refunded')
@@ -115,12 +133,7 @@ export default function AdminDashboardPage() {
     return filteredOrders.filter(o => o.status !== 'refunded').length;
   }, [filteredOrders]);
 
-  // In-transit active logistics count
-  const inTransitCount = useMemo(() => {
-    return orders.filter(o => o.status === 'shipped' || o.status === 'out_for_delivery').length;
-  }, [orders]);
-
-  // CHART 1: Revenue & Order Volume Over Time
+  // Chart 1: revenue & order volume over time
   const revenueOverTimeData = useMemo(() => {
     const dayMap = {};
     filteredOrders.forEach(o => {
@@ -136,11 +149,10 @@ export default function AdminDashboardPage() {
       }
       dayMap[day].orders += 1;
     });
-
     return Object.values(dayMap).sort((a, b) => a.rawDate - b.rawDate);
   }, [filteredOrders]);
 
-  // CHART 2: Sales by Category
+  // Chart 2: sales by category
   const salesByCategoryData = useMemo(() => {
     const categories = ['Tops', 'Bottoms', 'Outerwear', 'Footwear'];
     const map = {
@@ -149,7 +161,6 @@ export default function AdminDashboardPage() {
       Outerwear: { category: 'Outerwear', revenue: 0, units: 0 },
       Footwear: { category: 'Footwear', revenue: 0, units: 0 },
     };
-
     filteredOrders.forEach(order => {
       if (order.status === 'refunded') return;
       order.items?.forEach(item => {
@@ -160,30 +171,26 @@ export default function AdminDashboardPage() {
         }
       });
     });
-
     return categories.map(c => map[c]);
   }, [filteredOrders]);
 
-  // CHART 3: Order Status Breakdown
+  // Chart 3: order status breakdown (ledger palette)
   const orderStatusData = useMemo(() => {
     const counts = { delivered: 0, out_for_delivery: 0, shipped: 0, processing: 0, pending: 0, refunded: 0 };
     filteredOrders.forEach(o => {
-      if (counts[o.status] !== undefined) {
-        counts[o.status] += 1;
-      }
+      if (counts[o.status] !== undefined) counts[o.status] += 1;
     });
-
     return [
-      { name: 'Delivered', value: counts.delivered, color: '#2E5A44' },
-      { name: 'Out for Delivery', value: counts.out_for_delivery, color: '#D97706' },
-      { name: 'In Transit', value: counts.shipped, color: '#52525B' },
-      { name: 'Atelier Packed', value: counts.processing, color: '#0C0C0B' },
-      { name: 'Pending', value: counts.pending, color: '#A8A29E' },
-      { name: 'Refunded', value: counts.refunded, color: '#C43C30' },
+      { name: 'Delivered', value: counts.delivered, color: OPS.forest },
+      { name: 'Out for Delivery', value: counts.out_for_delivery, color: OPS.ochre },
+      { name: 'In Transit', value: counts.shipped, color: OPS.ink },
+      { name: 'Processing', value: counts.processing, color: OPS.meta },
+      { name: 'Pending', value: counts.pending, color: OPS.line },
+      { name: 'Refunded', value: counts.refunded, color: OPS.terra },
     ].filter(item => item.value > 0);
   }, [filteredOrders]);
 
-  // CHART 4: Inventory / Low-Stock Levels
+  // Chart 4: inventory levels
   const inventoryStockData = useMemo(() => {
     const list = [];
     products.forEach(p => {
@@ -201,7 +208,7 @@ export default function AdminDashboardPage() {
     return list.sort((a, b) => a.stock - b.stock).slice(0, 12);
   }, [products, categoryFilter]);
 
-  // Prepare Exportable Flat Records
+  // Exportable flat order records
   const exportableData = useMemo(() => {
     return filteredOrders.map(order => ({
       order_id: order.id,
@@ -220,7 +227,7 @@ export default function AdminDashboardPage() {
   const handleExport = async (format) => {
     setIsExportOpen(false);
     if (format !== 'xlsx' && !exportableData.length) {
-      setExportNotice('No order records available to export for the current filter.');
+      setExportNotice('No order records match the current filter.');
       setTimeout(() => setExportNotice(''), 4000);
       return;
     }
@@ -241,148 +248,87 @@ export default function AdminDashboardPage() {
           `${baseFilename}.xlsx`
         );
         setExportNotice(
-          `Exported 4-sheet workbook (Summary, ${filteredOrders.length} Orders, ${products.length} Products, Promotions) as XLSX`
+          `Workbook exported (4 sheets, ${filteredOrders.length} orders, ${products.length} products)`
         );
       } else {
         if (format === 'csv') exportToCSV(exportableData, `${baseFilename}.csv`);
         if (format === 'tsv') exportToTSV(exportableData, `${baseFilename}.tsv`);
         if (format === 'xml') exportToXML(exportableData, 'Orders', 'Order', `${baseFilename}.xml`);
-        setExportNotice(`Exported ${exportableData.length} records as ${format.toUpperCase()}`);
+        setExportNotice(`${exportableData.length} records exported as ${format.toUpperCase()}`);
       }
-
       setTimeout(() => setExportNotice(''), 4000);
     } catch (err) {
       console.error('Export failed:', err);
-      setExportNotice(`Export failed (${format.toUpperCase()}). Please try again.`);
+      setExportNotice(`Export failed (${format.toUpperCase()}).`);
       setTimeout(() => setExportNotice(''), 4000);
     }
   };
 
-  const tabTitles = {
-    overview: {
-      title: 'Executive Sales & Stock Overview',
-      subtitle: 'Real-time performance metrics, 4 Recharts analytics models, and low-stock telemetry.'
-    },
-    orders: {
-      title: 'Consignments & Orders Ledger',
-      subtitle: 'Order tracking, live fulfillment toggles, 1-click stage advancement & stock refunds.'
-    },
-    inventory: {
-      title: 'Variant Stock & Inventory Matrix',
-      subtitle: 'Interactive per-size stock adjustment, low-stock alerts, and warehouse totals.'
-    },
-    logistics: {
-      title: 'Logistics & Dispatch',
-      subtitle: 'Deterministic courier dispatch, central sorting gateway tracking, and active transit pipeline.'
-    },
-    promotions: {
-      title: 'Promotional Engine & Coupon Center',
-      subtitle: 'Storewide flash sales (10% to 90% off), promo code vouchers, and per-garment markdowns.'
-    }
-  };
-
-  const currentTabInfo = tabTitles[currentTab] || tabTitles.overview;
+  const ExportMenu = (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setIsExportOpen(prev => !prev)}
+        className="h-8 px-3 border text-[11px] font-semibold uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+        style={{ borderColor: OPS.line, color: OPS.ink, backgroundColor: OPS.canvas }}
+      >
+        <span>Export</span>
+        <CaretDown size={11} weight="bold" style={{ color: OPS.meta }} />
+      </button>
+      {isExportOpen && (
+        <div
+          className="absolute right-0 mt-px w-56 border z-40 text-[11px]"
+          style={{ backgroundColor: OPS.canvas, borderColor: OPS.line }}
+        >
+          <div className="px-3 py-2 border-b uppercase tracking-wider font-bold" style={{ color: OPS.meta, borderColor: OPS.line, backgroundColor: OPS.panel }}>
+            {exportableData.length} records in scope
+          </div>
+          {[
+            { fmt: 'xlsx', label: 'Excel workbook (.xlsx)' },
+            { fmt: 'csv', label: 'Comma-separated (.csv)' },
+            { fmt: 'tsv', label: 'Tab-separated (.tsv)' },
+            { fmt: 'xml', label: 'XML schema (.xml)' }
+          ].map(opt => (
+            <button
+              key={opt.fmt}
+              type="button"
+              onClick={() => handleExport(opt.fmt)}
+              className="w-full text-left px-3 py-2.5 font-medium cursor-pointer hover:opacity-70 transition-opacity"
+              style={{ color: OPS.ink }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 font-sans space-y-8">
-      {/* 1. TOP OPERATIONS BANNER */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between pb-6 border-b border-border gap-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary tracking-tight uppercase">
-            {currentTabInfo.title}
-          </h1>
-        </div>
-
-        {/* Global Operational Tools: Export & Reset Seed Data */}
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          {/* Export Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setIsExportOpen(!isExportOpen)}
-              className="h-10 px-4 rounded-tight bg-surface hover:bg-canvas border border-border text-primary text-xs font-semibold uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95 cursor-pointer shadow-2xs"
-            >
-              <DownloadSimple size={15} weight="bold" />
-              <span>Export Ledger</span>
-              <CaretDown size={12} weight="bold" />
-            </button>
-
-            {isExportOpen && (
-              <div className="absolute left-0 md:left-auto md:right-0 mt-2 w-64 bg-surface border border-border rounded-card shadow-xl py-1.5 z-40 text-xs animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3.5 py-2 font-bold text-muted border-b border-border text-xs uppercase tracking-wider">
-                  Select Format ({exportableData.length} records)
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleExport('xlsx')}
-                  className="w-full text-left px-3.5 py-2.5 hover:bg-canvas text-primary flex items-center justify-between transition-colors cursor-pointer"
-                >
-                  <span className="font-medium">Excel Spreadsheet (.xlsx)</span>
-                  <span className="text-xs font-medium text-muted">write-excel</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleExport('csv')}
-                  className="w-full text-left px-3.5 py-2.5 hover:bg-canvas text-primary flex items-center justify-between transition-colors cursor-pointer"
-                >
-                  <span className="font-medium">Comma-Separated (.csv)</span>
-                  <span className="text-xs font-medium text-muted">Standard</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleExport('tsv')}
-                  className="w-full text-left px-3.5 py-2.5 hover:bg-canvas text-primary flex items-center justify-between transition-colors cursor-pointer"
-                >
-                  <span className="font-medium">Tab-Separated (.tsv)</span>
-                  <span className="text-xs font-medium text-muted">Tabular</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleExport('xml')}
-                  className="w-full text-left px-3.5 py-2.5 hover:bg-canvas text-primary flex items-center justify-between transition-colors cursor-pointer"
-                >
-                  <span className="font-medium">XML Schema (.xml)</span>
-                  <span className="text-xs font-medium text-muted">Schema</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Top-Right Floating Pop-up Modal: Report Exported */}
+    <>
+      {/* Export confirmation toast (outside zoom context to keep fixed positioning) */}
       {exportNotice && (
-        <aside
+        <div
           role="status"
           aria-live="polite"
-          className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-6 sm:right-6 z-50 sm:max-w-sm sm:w-full animate-in fade-in slide-in-from-top-4 duration-300 drop-shadow-2xl"
+          className="fixed top-16 right-4 sm:right-6 z-50 border text-xs max-w-xs px-4 py-3"
+          style={{
+            backgroundColor: OPS.canvas,
+            borderColor: OPS.forest,
+            borderLeftWidth: 3,
+            color: OPS.ink
+          }}
         >
-          <div className="bg-canvas border border-[#2E5A44]/40 shadow-2xl rounded-card p-4 flex items-start gap-3 text-primary ring-1 ring-[#2E5A44]/20">
-            <div className="w-8 h-8 rounded-full bg-[#EAF2ED] text-[#2E5A44] flex items-center justify-center shrink-0 mt-0.5">
-              <Check size={18} weight="bold" />
-            </div>
-            <div className="flex-1 pr-1">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-primary">
-                Report Exported
-              </h4>
-              <p className="text-xs text-muted mt-1 leading-relaxed">
-                {exportNotice}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setExportNotice('')}
-              className="text-muted hover:text-primary transition-colors p-1 cursor-pointer"
-              aria-label="Close notification"
-            >
-              ×
-            </button>
-          </div>
-        </aside>
+          <span className="block text-[10px] font-bold uppercase tracking-wider mb-0.5" style={{ color: OPS.forest }}>
+            Export complete
+          </span>
+          {exportNotice}
+        </div>
       )}
 
-      {/* 2. DEDICATED TAB VIEWS */}
-      <div className="mt-6">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10" style={{ zoom: 1.1 }}>
+      {/* Tab views */}
+      <div className="mt-3">
         {currentTab === 'overview' && (
           <AdminOverviewTab
             dateFilter={dateFilter}
@@ -403,6 +349,12 @@ export default function AdminDashboardPage() {
             onNavigateToTab={handleTabChange}
             brokenSizeRuns={brokenSizeRuns}
             onStageFlashPromo={handleStageFlashPromo}
+            unitsInStock={unitsInStock}
+            strandedUnits={strandedUnits}
+            unfulfilledCount={unfulfilledCount}
+            inTransitCount={inTransitCount}
+            dateFilterLabel={dateFilter === 'all' ? 'all time' : `last ${dateFilter} days`}
+            exportMenu={ExportMenu}
           />
         )}
 
@@ -412,6 +364,7 @@ export default function AdminDashboardPage() {
             updateOrderStatus={updateOrderStatus}
             refundOrder={refundOrder}
             onOpenTrackingModal={(order) => setSelectedAdminTrackingOrder(order)}
+            exportMenu={ExportMenu}
           />
         )}
 
@@ -446,12 +399,14 @@ export default function AdminDashboardPage() {
         )}
       </div>
 
-      {/* Global Shopee / SHEIN Consignment Tracking Inspector Modal */}
+      </div>
+
+      {/* Consignment tracking inspector modal (outside zoom for correct fixed positioning) */}
       <ConsignmentTrackingModal
         order={orders.find(o => o.id === selectedAdminTrackingOrder?.id) || selectedAdminTrackingOrder}
         isOpen={Boolean(selectedAdminTrackingOrder)}
         onClose={() => setSelectedAdminTrackingOrder(null)}
       />
-    </div>
+    </>
   );
 }

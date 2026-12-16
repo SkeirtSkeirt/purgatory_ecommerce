@@ -1,10 +1,24 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Truck, MapPin, Package, Clock, CheckCircle, ArrowRight,
-  Eye, ArrowsClockwise
-} from '@phosphor-icons/react';
 import { getOrderTrackingMeta, TRACKING_STEPS } from '../../lib/tracking';
 import { formatCurrency } from '../../lib/pricing';
+
+// Ledger palette
+const CANVAS = '#F5F3EE';
+const PANEL = '#EBE8E1';
+const INK = '#1A1918';
+const META = '#6E6A63';
+const LINE = '#D6D2C9';
+const FOREST = '#2D5A3C';
+const OCHRE = '#9A6715';
+const TERRA = '#9E3328';
+
+const STAGE_DOT = {
+  pending: LINE,
+  processing: META,
+  shipped: INK,
+  out_for_delivery: OCHRE,
+  delivered: FOREST
+};
 
 export default function AdminLogisticsTab({
   orders,
@@ -45,180 +59,173 @@ export default function AdminLogisticsTab({
   }, [activeOrders, courierFilter]);
 
   const nextStepMap = {
-    pending: { next: 'processing', label: 'Pack Atelier →', nextLocation: 'Atelier Packaging Lab' },
-    processing: { next: 'shipped', label: 'Dispatch to Hub →', nextLocation: 'Pasig Sorting Gateway' },
-    shipped: { next: 'out_for_delivery', label: 'Assign Rider →', nextLocation: 'Local Delivery Station' },
-    out_for_delivery: { next: 'delivered', label: 'Mark Delivered ✓', nextLocation: 'Customer Address' }
+    pending: { next: 'processing', label: 'Mark Processing', nextLocation: 'Atelier Packaging Lab' },
+    processing: { next: 'shipped', label: 'Mark In Transit', nextLocation: 'Pasig Sorting Gateway' },
+    shipped: { next: 'out_for_delivery', label: 'Mark Out for Delivery', nextLocation: 'Local Delivery Station' },
+    out_for_delivery: { next: 'delivered', label: 'Mark Delivered', nextLocation: 'Customer Address' }
   };
 
   return (
-    <div className="space-y-6 font-sans min-w-0">
-      {/* 1. DISPATCH CONTROL HEADER & COURIER SELECTOR */}
-      <div className="p-4 sm:p-6 bg-surface border border-border rounded-card shadow-2xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-bold text-primary tracking-tight uppercase">
-              Consignment Dispatch & Hub Network
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <span className="text-xs font-semibold text-muted uppercase tracking-wider shrink-0">Fleet:</span>
+    <div className="space-y-4 min-w-0">
+      {/* 1. Connected stage strip + fleet selector */}
+      <section className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+        <div
+          className="flex items-center justify-between h-10 px-4 border-b"
+          style={{ borderColor: LINE, backgroundColor: PANEL }}
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: INK }}>
+            Courier Pipeline
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: META }}>
+              Fleet
+            </span>
             <select
               value={courierFilter}
               onChange={(e) => setCourierFilter(e.target.value)}
-              className="h-10 w-full sm:w-auto max-w-full bg-canvas border border-border rounded-tight px-3.5 text-xs text-primary font-medium focus:outline-none focus:border-primary cursor-pointer shadow-2xs"
+              className="h-7 px-2 border text-[11px] font-medium cursor-pointer focus:outline-none max-w-[180px]"
+              style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
             >
-              <option value="All">All Fleets (J&T, Flash, NinjaVan)</option>
+              <option value="All">All fleets</option>
               <option value="J&T">J&T Express PH</option>
               <option value="Flash">Flash Express</option>
               <option value="NinjaVan">NinjaVan PH</option>
             </select>
           </div>
         </div>
-      </div>
-
-      {/* 2. 5-STAGE PIPELINE CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        {TRACKING_STEPS.map((step) => {
-          const count = stageCounts[step.key] || 0;
-          const isFinal = step.key === 'delivered';
-          return (
-            <div
-              key={step.key}
-              className="p-4 rounded-card border bg-surface border-border transition-all flex flex-col justify-between gap-3 shadow-2xs"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted uppercase font-bold tracking-wider">
-                    Stage 0{step.stepNumber}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          {TRACKING_STEPS.map((step, idx) => {
+            const count = stageCounts[step.key] || 0;
+            return (
+              <div
+                key={step.key}
+                className={`p-4 ${idx < TRACKING_STEPS.length - 1 ? 'lg:border-r' : ''} ${idx % 2 === 0 ? 'border-r' : ''} ${idx < 4 ? 'sm:border-r' : ''} border-b sm:border-b-0`}
+                style={{ borderColor: LINE }}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 shrink-0" style={{ backgroundColor: STAGE_DOT[step.key] || LINE }} />
+                  <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: META }}>
+                    {step.label}
                   </span>
-                  {isFinal ? (
-                    <CheckCircle size={15} className="text-emerald-600" weight="bold" />
-                  ) : (
-                    <Clock size={15} className="text-muted" />
-                  )}
                 </div>
-                <h4 className="text-xs font-bold text-primary mt-1 tracking-tight">
-                  {step.label}
-                </h4>
-              </div>
-
-              <div>
-                <span className="text-2xl font-bold text-primary tabular-nums">
+                <span className="block text-2xl font-medium tabular-nums mt-2" style={{ color: INK }}>
                   {count}
                 </span>
-                <span className="text-xs text-muted block mt-0.5 font-medium">
-                  {isFinal ? 'Completed deliveries' : 'Parcels currently queued'}
+                <span className="block text-[11px] tabular-nums mt-0.5" style={{ color: META }}>
+                  {step.key === 'delivered' ? 'completed' : 'in stage'}
                 </span>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </section>
 
-      {/* 3. ACTIVE DISPATCH QUEUE */}
-      <div className="bg-surface border border-border rounded-card p-4 sm:p-6 shadow-2xs overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border gap-2">
-          <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-primary">
-              Active Dispatch Queue ({filteredActiveOrders.length} Parcels In Pipeline)
-            </h3>
-          </div>
+      {/* 2. Active dispatch ledger */}
+      <section className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+        <div
+          className="flex items-center justify-between h-10 px-4 border-b"
+          style={{ borderColor: LINE, backgroundColor: PANEL }}
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: INK }}>
+            Active Dispatch
+          </span>
+          <span className="text-[10px] uppercase tracking-wider font-semibold tabular-nums" style={{ color: META }}>
+            {filteredActiveOrders.length} parcels
+          </span>
         </div>
 
         {filteredActiveOrders.length === 0 ? (
-          <div className="py-16 text-center text-muted text-xs">
-            All current consignments have reached final delivery or no active shipments match the selected fleet filter.
-          </div>
+          <p className="py-14 text-center text-xs" style={{ color: META }}>
+            No active consignments match the selected fleet.
+          </p>
         ) : (
-          <div className="divide-y divide-border mt-1">
-            {filteredActiveOrders.map(order => {
+          <ul>
+            {filteredActiveOrders.map((order, idx) => {
               const meta = getOrderTrackingMeta(order);
               const action = nextStepMap[order.status];
 
               return (
-                <div
+                <li
                   key={order.id}
-                  className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 hover:bg-canvas/50 px-1 sm:px-2 rounded-tight transition-colors min-w-0"
+                  className={`px-4 py-3.5 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6 ${idx < filteredActiveOrders.length - 1 ? 'border-b' : ''}`}
+                  style={{ borderColor: LINE }}
                 >
-                  {/* Order & Recipient Info */}
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  {/* Identity row */}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
                       <button
                         type="button"
                         onClick={() => onOpenTrackingModal(order)}
-                        className="font-bold text-xs text-primary hover:text-[#C43C30] hover:underline flex items-center gap-1 cursor-pointer"
-                        title="Open live tracking preview"
+                        className="font-bold tabular-nums cursor-pointer hover:underline"
+                        style={{ color: INK }}
+                        title="Open tracking detail"
                       >
-                        <span>{order.id}</span>
-                        <Eye size={13} className="text-muted" />
+                        {order.id}
                       </button>
-                      <span className="text-muted text-xs">·</span>
-                      <span className="text-xs text-primary font-medium">{order.customer_name}</span>
-                      <span className="text-muted text-xs">·</span>
-                      <span className="text-xs font-bold text-primary tabular-nums">
+                      <span style={{ color: META }}>·</span>
+                      <span className="font-medium" style={{ color: INK }}>{order.customer_name}</span>
+                      <span style={{ color: META }}>·</span>
+                      <span className="font-bold tabular-nums" style={{ color: INK }}>
                         {formatCurrency(order.total_amount)}
                       </span>
                     </div>
-
-                    <div className="flex items-center gap-2 text-xs text-muted font-medium min-w-0">
-                      <MapPin size={13} className="text-[#C43C30] shrink-0" />
-                      <span className="truncate min-w-0 flex-1 max-w-lg">
-                        {order.shipping_address}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted pt-0.5 font-medium">
-                      <Truck size={13} className="text-primary shrink-0" />
-                      <span className="font-semibold text-primary">{meta.courier}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]" style={{ color: META }}>
+                      <span className="truncate max-w-md">{order.shipping_address}</span>
                       <span>·</span>
-                      <span className="text-primary/80">{meta.trackingNumber}</span>
+                      <span className="font-semibold" style={{ color: INK }}>{meta.courier}</span>
+                      <span className="tabular-nums">{meta.trackingNumber}</span>
                     </div>
                   </div>
 
-                  {/* Current Hub Beacon & Stage Advancer */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2.5 w-full lg:w-auto min-w-0">
-                    <div className="bg-canvas border border-border px-3 py-1.5 rounded-tight text-left min-w-0 sm:max-w-[210px]">
-                      <span className="text-[10px] uppercase tracking-wider text-muted block font-semibold">
-                        Current Hub Connection
-                      </span>
-                      <span className="text-xs font-bold text-primary block truncate">
-                        {meta.currentLocation}
-                      </span>
-                      <span className="text-[11px] text-muted block capitalize font-medium">
-                        Status: {order.status.replace(/_/g, ' ')}
-                      </span>
-                    </div>
+                  {/* Current hub */}
+                  <div className="lg:w-48 shrink-0 min-w-0">
+                    <span className="block text-[10px] uppercase tracking-wider font-semibold" style={{ color: META }}>
+                      Current hub
+                    </span>
+                    <span className="block text-xs font-medium truncate mt-0.5" style={{ color: INK }}>
+                      {meta.currentLocation}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[11px] capitalize mt-0.5" style={{ color: META }}>
+                      <span
+                        className="w-1.5 h-1.5 shrink-0"
+                        style={{ backgroundColor: STAGE_DOT[order.status] || LINE }}
+                      />
+                      {order.status.replace(/_/g, ' ')}
+                    </span>
+                  </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {action && (
-                        <button
-                          type="button"
-                          onClick={() => updateOrderStatus(order.id, action.next)}
-                          className="h-9 px-3.5 bg-primary text-canvas rounded-tight text-xs font-bold uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all shadow-2xs cursor-pointer whitespace-nowrap"
-                          title={`Advance parcel to ${action.nextLocation}`}
-                        >
-                          {action.label}
-                        </button>
-                      )}
-
+                  {/* Actions */}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 lg:justify-end">
+                    {action && (
                       <button
                         type="button"
-                        onClick={() => onOpenTrackingModal(order)}
-                        className="h-9 px-3 bg-canvas hover:bg-surface border border-border rounded-tight text-xs font-medium text-primary transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+                        onClick={() => updateOrderStatus(order.id, action.next)}
+                        className="h-8 px-3 border text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors hover:opacity-80 whitespace-nowrap"
+                        style={{
+                          borderColor: action.next === 'delivered' ? FOREST : INK,
+                          color: action.next === 'delivered' ? FOREST : INK,
+                          backgroundColor: CANVAS
+                        }}
+                        title={`Advance to ${action.nextLocation}`}
                       >
-                        <Eye size={14} />
-                        <span>Tracking</span>
+                        {action.label}
                       </button>
-                    </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onOpenTrackingModal(order)}
+                      className="h-8 px-3 border text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                      style={{ borderColor: LINE, color: META, backgroundColor: CANVAS }}
+                    >
+                      Tracking
+                    </button>
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }

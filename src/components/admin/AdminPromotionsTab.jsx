@@ -1,8 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Plus, Trash, Check, Clock, X, Tag
-} from '@phosphor-icons/react';
+import React, { useState, useEffect, useRef } from 'react';
 import { formatCurrency, calculateEffectiveProductPrice, formatCountdown } from '../../lib/pricing';
+
+// Ledger palette
+const CANVAS = '#F5F3EE';
+const PANEL = '#EBE8E1';
+const INK = '#1A1918';
+const META = '#6E6A63';
+const LINE = '#D6D2C9';
+const FOREST = '#2D5A3C';
+const OCHRE = '#9A6715';
+const TERRA = '#9E3328';
+
+const labelCls = 'block text-[10px] font-bold uppercase tracking-wider mb-1.5';
+const inputCls = 'w-full h-9 px-3 border text-xs focus:outline-none';
+
+function SectionHead({ title, note }) {
+  return (
+    <div className="flex items-center justify-between h-10 px-4 border-b" style={{ borderColor: LINE, backgroundColor: PANEL }}>
+      <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: INK }}>{title}</span>
+      {note && <span className="text-[10px] font-medium tabular-nums" style={{ color: META }}>{note}</span>}
+    </div>
+  );
+}
 
 export default function AdminPromotionsTab({
   saleConfig,
@@ -12,7 +31,8 @@ export default function AdminPromotionsTab({
   products,
   updateProductSale,
   stagedPromo,
-  onClearStagedPromo
+  onClearStagedPromo,
+  focusSignal = 0
 }) {
   const [newCode, setNewCode] = useState('');
   const [newDiscount, setNewDiscount] = useState('15');
@@ -26,15 +46,24 @@ export default function AdminPromotionsTab({
   const [stageDuration, setStageDuration] = useState(60);
   const [stageNote, setStageNote] = useState('');
 
+  const codeInputRef = useRef(null);
+  const stageDiscountRef = useRef(null);
+
   useEffect(() => {
     if (!stagedPromo) return;
     setStageDiscount(String(stagedPromo.discountPercent ?? 15));
     setStageDuration(Number(stagedPromo.durationMinutes) || 60);
     setStageNote(stagedPromo.note || '');
+    // Focus the staged form so the hand-off from Overview lands under the cursor
+    setTimeout(() => stageDiscountRef.current?.focus(), 50);
   }, [stagedPromo]);
 
-  const hasActiveTimers = products.some(p => p.sale_ends_at && p.sale_ends_at > now);
+  // "+ New Promotion" in the context bar focuses the coupon form
+  useEffect(() => {
+    if (focusSignal > 0) codeInputRef.current?.focus();
+  }, [focusSignal]);
 
+  const hasActiveTimers = products.some(p => p.sale_ends_at && p.sale_ends_at > now);
   useEffect(() => {
     if (!hasActiveTimers) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -48,7 +77,6 @@ export default function AdminPromotionsTab({
     const formattedCode = newCode.trim().toUpperCase().replace(/\s+/g, '');
     const discountNum = Math.min(Math.max(Number(newDiscount) || 10, 5), 90);
 
-    // Prevent duplicate codes
     if (coupons.some(c => c.code === formattedCode)) {
       alert(`Coupon code "${formattedCode}" already exists.`);
       return;
@@ -57,13 +85,13 @@ export default function AdminPromotionsTab({
     const newCouponObj = {
       code: formattedCode,
       discountPercent: discountNum,
-      label: newLabel.trim() || `${discountNum}% Archival Privilege`
+      label: newLabel.trim() || `${discountNum}% off`
     };
 
     setCoupons(prev => [newCouponObj, ...prev]);
     setNewCode('');
     setNewLabel('');
-    setCouponSuccess(`Coupon ${formattedCode} (${discountNum}% OFF) created successfully.`);
+    setCouponSuccess(`Coupon ${formattedCode} (${discountNum}% off) created.`);
     setTimeout(() => setCouponSuccess(''), 3000);
   };
 
@@ -88,462 +116,373 @@ export default function AdminPromotionsTab({
     : null;
   const stagedEndsAt = Date.now() + (Number(stageDuration) || 0) * 60 * 1000;
 
+  const onSaleProducts = products.filter(p => (p.compare_at_price && p.compare_at_price > p.price) || p.on_sale);
+
   return (
-    <div className="space-y-6 font-sans">
-      {/* 0. STAGED FLASH PROMO (pre-filled from a broken size run) — review,
-          then submit manually. Nothing is published until CONFIRM is clicked. */}
-      {stagedPromo && (
-        <section
-          aria-label="Staged flash promo"
-          className="bg-surface border border-primary/30 rounded-card overflow-hidden"
-        >
-          <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Tag size={18} weight="bold" className="text-primary shrink-0" />
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-primary block">
-                  Staged Flash Promo // Pending Review
-                </span>
-                <span className="text-xs text-muted font-medium">
-                  Pre-filled from a broken size run. Not live until you apply it below.
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onClearStagedPromo && onClearStagedPromo()}
-              className="text-muted hover:text-primary p-1 cursor-pointer"
-              aria-label="Discard staged promo"
-              title="Discard staged promo"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Target product (locked to the flagged SKU) */}
-            <div>
-              <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
-                Target Product
-              </label>
-              <div className="min-h-10 px-3 py-2 bg-canvas border border-border rounded-tight text-xs">
-                <span className="font-bold text-primary block truncate">{stagedPromo.title}</span>
-                <span className="text-muted uppercase font-semibold">
-                  SKU: {stagedPromo.sku}
-                  {stagedProduct ? ` · Base ${formatCurrency(stagedProduct.original_base_price || stagedProduct.compare_at_price || stagedProduct.price)}` : ''}
-                </span>
-              </div>
-            </div>
-
-            {/* Discount percentage */}
-            <div>
-              <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
-                Discount (%)
-              </label>
-              <input
-                type="number"
-                min="5"
-                max="90"
-                value={stageDiscount}
-                onChange={(e) => setStageDiscount(e.target.value)}
-                className="w-full h-10 bg-canvas border border-border rounded-tight px-3 text-xs font-bold text-primary focus:outline-none focus:border-primary tabular-nums"
-              />
-            </div>
-
-            {/* Duration */}
-            <div>
-              <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
-                Duration / Flash Window
-              </label>
-              <div className="flex items-center gap-2">
-                <select
-                  value={String(stageDuration)}
-                  onChange={(e) => setStageDuration(Number(e.target.value))}
-                  className="flex-1 h-10 bg-canvas border border-border rounded-tight px-3 text-xs text-primary focus:outline-none focus:border-primary font-medium cursor-pointer"
-                >
-                  <option value="15">15 minutes</option>
-                  <option value="30">30 minutes</option>
-                  <option value="60">1 hour</option>
-                  <option value="120">2 hours</option>
-                  <option value="1440">24 hours</option>
-                </select>
-                <span className="text-[11px] text-muted font-medium whitespace-nowrap flex items-center gap-1 tabular-nums">
-                  <Clock size={12} weight="bold" /> → {new Date(stagedEndsAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </div>
-            </div>
-
-            {/* Promo label / note */}
-            <div>
-              <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
-                Promo Label / Note
-              </label>
-              <input
-                type="text"
-                value={stageNote}
-                onChange={(e) => setStageNote(e.target.value)}
-                className="w-full h-10 bg-canvas border border-border rounded-tight px-3 text-xs text-primary focus:outline-none focus:border-primary font-medium"
-              />
-            </div>
-
-            {/* Actions */}
-            <div className="md:col-span-2 pt-2 flex items-center justify-end gap-3">
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
+      {/* ============ LEFT 40%: create & stage ============ */}
+      <div className="lg:col-span-2 space-y-4">
+        {/* Staged flash promo from a broken size run — ochre top accent */}
+        {stagedPromo && (
+          <section
+            className="border"
+            style={{ borderColor: LINE, borderTop: `3px solid ${OCHRE}`, backgroundColor: CANVAS }}
+          >
+            <div className="flex items-center justify-between px-4 h-10 border-b" style={{ borderColor: LINE }}>
+              <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: OCHRE }}>
+                Staged from broken size alert
+              </span>
               <button
                 type="button"
                 onClick={() => onClearStagedPromo && onClearStagedPromo()}
-                className="h-10 px-4 rounded-tight text-xs font-semibold uppercase text-muted hover:text-primary transition-colors cursor-pointer"
+                className="text-[10px] uppercase font-semibold cursor-pointer"
+                style={{ color: META }}
               >
                 Discard
               </button>
+            </div>
+            <div className="p-4 space-y-3.5">
+              <div>
+                <span className={labelCls} style={{ color: META }}>Target product</span>
+                <div className="border px-3 py-2 text-xs" style={{ borderColor: LINE }}>
+                  <span className="block font-semibold truncate" style={{ color: INK }}>{stagedPromo.title}</span>
+                  <span className="block text-[10px] uppercase tracking-wider tabular-nums mt-0.5" style={{ color: META }}>
+                    {stagedPromo.sku}
+                    {stagedProduct ? ` · base ${formatCurrency(stagedProduct.original_base_price || stagedProduct.compare_at_price || stagedProduct.price)}` : ''}
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls} style={{ color: META }}>Discount %</label>
+                  <input
+                    ref={stageDiscountRef}
+                    type="number"
+                    min="5"
+                    max="90"
+                    value={stageDiscount}
+                    onChange={(e) => setStageDiscount(e.target.value)}
+                    className={`${inputCls} font-bold tabular-nums`}
+                    style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls} style={{ color: META }}>Flash window</label>
+                  <select
+                    value={String(stageDuration)}
+                    onChange={(e) => setStageDuration(Number(e.target.value))}
+                    className="w-full h-9 px-2 border text-xs cursor-pointer focus:outline-none"
+                    style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                  >
+                    <option value="15">15 minutes</option>
+                    <option value="30">30 minutes</option>
+                    <option value="60">1 hour</option>
+                    <option value="120">2 hours</option>
+                    <option value="1440">24 hours</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={labelCls} style={{ color: META }}>Label / note</label>
+                <input
+                  type="text"
+                  value={stageNote}
+                  onChange={(e) => setStageNote(e.target.value)}
+                  className={inputCls}
+                  style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                />
+              </div>
+              <p className="text-[11px] tabular-nums" style={{ color: META }}>
+                Ends at {new Date(stagedEndsAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}. Not live until launched.
+              </p>
               <button
                 type="button"
                 onClick={handleApplyStagedPromo}
-                className="h-10 px-5 bg-primary text-canvas rounded-tight text-xs font-semibold uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                className="w-full h-9 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-opacity hover:opacity-85"
+                style={{ backgroundColor: INK, color: CANVAS }}
               >
-                <Check size={15} weight="bold" />
-                <span>Confirm &amp; Apply Markdown</span>
+                Launch Flash Markdown
               </button>
+            </div>
+          </section>
+        )}
+
+        {/* Storewide sale engine */}
+        <section className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+          <SectionHead
+            title="Storewide Sale"
+            note={saleConfig.active ? `${saleConfig.percentage}% off · live` : 'inactive'}
+          />
+          <div className="p-4 space-y-4">
+            <button
+              type="button"
+              onClick={() => setSaleConfig(prev => ({ ...prev, active: !prev.active }))}
+              className="w-full h-9 border text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              style={{
+                borderColor: saleConfig.active ? FOREST : LINE,
+                color: saleConfig.active ? FOREST : META,
+                backgroundColor: saleConfig.active ? 'rgba(45, 90, 60, 0.07)' : CANVAS
+              }}
+            >
+              {saleConfig.active ? 'Sale live — click to stop' : 'Start storewide sale'}
+            </button>
+            <div>
+              <div className="flex justify-between items-center text-[11px] mb-2">
+                <span className="uppercase tracking-wider font-bold" style={{ color: META }}>Discount</span>
+                <span className="font-bold tabular-nums" style={{ color: INK }}>{saleConfig.percentage}% off</span>
+              </div>
+              <input
+                type="range"
+                min="10"
+                max="90"
+                step="5"
+                value={saleConfig.percentage}
+                disabled={!saleConfig.active}
+                onChange={(e) => setSaleConfig(prev => ({ ...prev, percentage: Number(e.target.value) }))}
+                className="w-full cursor-pointer disabled:opacity-40"
+                style={{ accentColor: INK }}
+              />
+              <div className="flex justify-between text-[10px] tabular-nums mt-1" style={{ color: META }}>
+                <span>10%</span><span>25%</span><span>50%</span><span>75%</span><span>90%</span>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls} style={{ color: META }}>Category scope</label>
+              <select
+                value={saleConfig.categoryTarget || 'All'}
+                disabled={!saleConfig.active}
+                onChange={(e) => setSaleConfig(prev => ({ ...prev, categoryTarget: e.target.value }))}
+                className="w-full h-9 px-2 border text-xs cursor-pointer focus:outline-none disabled:opacity-40"
+                style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+              >
+                <option value="All">All garments</option>
+                <option value="Tops">Tops only</option>
+                <option value="Bottoms">Bottoms only</option>
+                <option value="Outerwear">Outerwear only</option>
+                <option value="Footwear">Footwear only</option>
+              </select>
             </div>
           </div>
         </section>
-      )}
 
-      {/* 1. STOREWIDE SALE ENGINE */}
-      <div className="p-6 bg-surface border border-border rounded-card shadow-2xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 border-b border-border gap-4">
-          <div>
-            <h2 className="text-base font-bold uppercase tracking-wider text-primary">
-              Storewide Promotional Engine
-            </h2>
-            <p className="text-xs text-muted">
-              Broadcast storewide or category flash sales with live markdown percentage from 10% to 90% OFF.
-            </p>
-          </div>
-
-          <label className="relative inline-flex items-center cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={saleConfig.active}
-              onChange={(e) => setSaleConfig(prev => ({ ...prev, active: e.target.checked }))}
-              className="sr-only peer"
-            />
-            <div className="w-11 h-6 bg-canvas border border-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-muted peer-checked:after:bg-canvas after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-primary"></div>
-            <span className="ml-3 text-xs font-bold uppercase tracking-wider text-primary">
-              {saleConfig.active ? 'Sale Live' : 'Sale Inactive'}
-            </span>
-          </label>
-        </div>
-
-        {/* Live Controls */}
-        <div className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-          {/* Discount Slider */}
-          <div>
-            <div className="flex justify-between items-center text-xs mb-2.5">
-              <span className="font-semibold text-muted uppercase tracking-wider text-xs">Discount Percentage:</span>
-              <span className="font-bold text-sm text-primary bg-canvas px-3 py-1 rounded-tight border border-border tabular-nums">
-                {saleConfig.percentage}% OFF
-              </span>
+        {/* New coupon */}
+        <section className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+          <SectionHead title="New Coupon" note={`${coupons.length} live`} />
+          <form onSubmit={handleAddCoupon} className="p-4 space-y-3">
+            <div>
+              <label className={labelCls} style={{ color: META }}>Code</label>
+              <input
+                ref={codeInputRef}
+                type="text"
+                placeholder="VIP2026"
+                value={newCode}
+                onChange={(e) => setNewCode(e.target.value)}
+                className={`${inputCls} font-bold uppercase`}
+                style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                required
+              />
             </div>
-            <input
-              type="range"
-              min="10"
-              max="90"
-              step="5"
-              value={saleConfig.percentage}
-              disabled={!saleConfig.active}
-              onChange={(e) => setSaleConfig(prev => ({ ...prev, percentage: Number(e.target.value) }))}
-              className="w-full accent-primary cursor-pointer disabled:opacity-40"
-            />
-            <div className="flex justify-between text-xs text-muted font-medium mt-1.5">
-              <span>10%</span>
-              <span>25%</span>
-              <span>50%</span>
-              <span>75%</span>
-              <span>90%</span>
-            </div>
-          </div>
-
-          {/* Target Category Scope */}
-          <div>
-            <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
-              Target Category Scope:
-            </label>
-            <select
-              value={saleConfig.categoryTarget || 'All'}
-              disabled={!saleConfig.active}
-              onChange={(e) => setSaleConfig(prev => ({ ...prev, categoryTarget: e.target.value }))}
-              className="w-full h-10 bg-canvas border border-border rounded-tight px-3.5 text-xs text-primary focus:outline-none focus:border-primary disabled:opacity-40 font-medium shadow-2xs cursor-pointer"
-            >
-              <option value="All">Storewide (All Garments)</option>
-              <option value="Tops">Tops Only</option>
-              <option value="Bottoms">Bottoms Only</option>
-              <option value="Outerwear">Outerwear Only</option>
-              <option value="Footwear">Footwear Only</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. PROMO COUPONS MANAGER */}
-      <div className="p-6 bg-surface border border-border rounded-card shadow-2xs">
-        <div className="pb-5 border-b border-border">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-primary">
-            <span>Promo Coupon Codes ({coupons.length} Active)</span>
-          </h3>
-          <p className="text-xs text-muted mt-0.5">
-            Create discount vouchers redeemable by customers in the slide-over cart and checkout page.
-          </p>
-        </div>
-
-        {/* Add Coupon Form */}
-        <form onSubmit={handleAddCoupon} className="pt-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-          <div>
-            <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
-              Coupon Code
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. VIP2026"
-              value={newCode}
-              onChange={(e) => setNewCode(e.target.value)}
-              className="w-full h-10 bg-canvas border border-border rounded-tight px-3 text-xs font-bold text-primary focus:outline-none focus:border-primary uppercase placeholder:normal-case shadow-2xs"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
-              Discount (%)
-            </label>
-            <input
-              type="number"
-              min="5"
-              max="90"
-              value={newDiscount}
-              onChange={(e) => setNewDiscount(e.target.value)}
-              className="w-full h-10 bg-canvas border border-border rounded-tight px-3 text-xs font-bold text-primary focus:outline-none focus:border-primary shadow-2xs tabular-nums"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs uppercase text-muted mb-1.5 font-bold tracking-wider">
-              Label / Campaign Name
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. Secret Drop Discount"
-              value={newLabel}
-              onChange={(e) => setNewLabel(e.target.value)}
-              className="w-full h-10 bg-canvas border border-border rounded-tight px-3 text-xs text-primary focus:outline-none focus:border-primary shadow-2xs font-medium"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full h-10 bg-primary text-canvas text-xs font-semibold uppercase tracking-wider rounded-tight hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
-          >
-            <Plus size={15} weight="bold" />
-            <span>Add Coupon</span>
-          </button>
-        </form>
-
-        {couponSuccess && (
-          <div className="mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-tight text-xs text-emerald-800 flex items-center gap-2 animate-in fade-in">
-            <Check size={15} weight="bold" />
-            <span className="font-medium">{couponSuccess}</span>
-          </div>
-        )}
-
-        {/* Existing Coupons Pills */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {coupons.map(c => (
-            <div
-              key={c.code}
-              className="p-3.5 bg-canvas border border-border rounded-tight flex items-center justify-between text-xs shadow-2xs"
-            >
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-primary text-sm">{c.code}</span>
-                  <span className="px-2 py-0.5 bg-primary text-canvas rounded-tight text-xs font-bold">
-                    {c.discountPercent}% OFF
-                  </span>
-                </div>
-                <span className="text-xs text-muted block mt-1 truncate max-w-[200px] font-medium">
-                  {c.label}
-                </span>
+                <label className={labelCls} style={{ color: META }}>Discount %</label>
+                <input
+                  type="number"
+                  min="5"
+                  max="90"
+                  value={newDiscount}
+                  onChange={(e) => setNewDiscount(e.target.value)}
+                  className={`${inputCls} font-bold tabular-nums`}
+                  style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                  required
+                />
               </div>
-
-              <button
-                type="button"
-                onClick={() => handleRemoveCoupon(c.code)}
-                className="p-2 text-muted hover:text-danger hover:bg-surface rounded-tight transition-colors cursor-pointer"
-                title={`Delete ${c.code}`}
-              >
-                <Trash size={15} />
-              </button>
+              <div>
+                <label className={labelCls} style={{ color: META }}>Label</label>
+                <input
+                  type="text"
+                  placeholder="Campaign name"
+                  value={newLabel}
+                  onChange={(e) => setNewLabel(e.target.value)}
+                  className={inputCls}
+                  style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                />
+              </div>
             </div>
-          ))}
-        </div>
+            <button
+              type="submit"
+              className="w-full h-9 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-opacity hover:opacity-85"
+              style={{ backgroundColor: INK, color: CANVAS }}
+            >
+              Create Coupon
+            </button>
+            {couponSuccess && (
+              <p className="text-[11px]" style={{ color: FOREST }}>{couponSuccess}</p>
+            )}
+          </form>
+        </section>
       </div>
 
-      {/* 3. PER-GARMENT INDIVIDUAL MARKDOWNS */}
-      <div className="p-6 bg-surface border border-border rounded-card shadow-2xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-border">
-          <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-primary">
-              <span>Individual Garment Markdowns (Per-Item Sales)</span>
-            </h3>
-            <p className="text-xs text-muted mt-0.5 font-medium">
-              Select specific archival garments to place on discount without affecting the rest of the catalogue.
-            </p>
-          </div>
-          <span className="text-xs font-semibold uppercase text-muted bg-canvas px-3 py-1.5 rounded-tight border border-border self-start sm:self-auto">
-            {products.filter(p => (p.compare_at_price && p.compare_at_price > p.price) || p.on_sale).length} of {products.length} Garments On Sale
-          </span>
-        </div>
+      {/* ============ RIGHT 60%: live & scheduled ledger ============ */}
+      <div className="lg:col-span-3 space-y-4">
+        {/* Markdown ledger */}
+        <section className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+          <SectionHead
+            title="Garment Markdowns"
+            note={`${onSaleProducts.length} of ${products.length} on sale`}
+          />
+          <table className="w-full text-left text-xs border-collapse table-fixed">
+            <thead>
+              <tr style={{ backgroundColor: PANEL }}>
+                {['Garment', 'Base', 'Now', 'Set %', 'Flash timer', 'State'].map((h, i) => (
+                  <th
+                    key={i}
+                    className={`h-10 px-2 text-[10px] uppercase tracking-wider font-bold border-b ${i >= 3 ? 'text-center' : ''}`}
+                    style={{ color: META, borderColor: LINE, width: i === 0 ? '22%' : i === 1 || i === 2 ? '13%' : i === 3 ? '16%' : i === 4 ? '22%' : '12%' }}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+                {products.map(p => {
+                  const basePrice = p.original_base_price || p.compare_at_price || p.price;
+                  const isItemOnSale = Boolean((p.compare_at_price && p.compare_at_price > p.price) || p.on_sale);
+                  const itemDiscount = isItemOnSale
+                    ? p.discount_percent || Math.round(((basePrice - p.price) / basePrice) * 100)
+                    : 0;
+                  const effective = calculateEffectiveProductPrice(p, saleConfig);
+                  const countdown = effective.saleEndsAt ? formatCountdown(effective.saleEndsAt - now) : null;
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-5">
-          {products.map(p => {
-            const basePrice = p.original_base_price || p.compare_at_price || p.price;
-            const isItemOnSale = Boolean((p.compare_at_price && p.compare_at_price > p.price) || p.on_sale);
-            const itemDiscount = isItemOnSale
-              ? p.discount_percent || Math.round(((basePrice - p.price) / basePrice) * 100)
-              : 0;
-            const effective = calculateEffectiveProductPrice(p, saleConfig);
-            const isStorewideApplied = effective.isOnSale && (!isItemOnSale || effective.discountPercent > itemDiscount);
-            const countdown = effective.saleEndsAt ? formatCountdown(effective.saleEndsAt - now) : null;
-
-            return (
-              <div
-                key={p.id}
-                className={`p-4 rounded-card border transition-all flex flex-col justify-between gap-3.5 shadow-2xs ${
-                  effective.isOnSale
-                    ? 'bg-surface border-[#C43C30]/40 ring-1 ring-[#C43C30]/20'
-                    : 'bg-canvas border-border'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <img
-                    src={p.images?.[0] || '/brand/purgatory-logo-raw.png'}
-                    alt={p.name}
-                    className="w-12 h-15 object-contain bg-surface rounded-tight border border-border p-1 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-semibold text-primary truncate" title={p.name}>
-                      {p.name}
-                    </h4>
-                    <p className="text-xs text-muted uppercase mt-0.5 font-medium">
-                      {p.category} · Base: {formatCurrency(basePrice)}
-                    </p>
-                    <div className="mt-1.5 flex items-center flex-wrap gap-1.5">
-                      <span className={`text-xs font-bold tabular-nums ${effective.isOnSale ? 'text-[#C43C30]' : 'text-primary'}`}>
+                  return (
+                    <tr key={p.id} className="hover:bg-[#EBE8E1]/60 transition-colors">
+                      <td className="h-12 px-2 border-b overflow-hidden" style={{ borderColor: LINE }}>
+                        <span className="block font-semibold truncate" style={{ color: INK }}>{p.name}</span>
+                        <span className="block text-[10px] uppercase tracking-wider mt-0.5" style={{ color: META }}>
+                          {p.category}{effective.isOnSale && !isItemOnSale && ' · storewide'}
+                        </span>
+                      </td>
+                      <td className="h-12 px-2 border-b tabular-nums whitespace-nowrap" style={{ borderColor: LINE, color: META }}>
+                        {formatCurrency(basePrice)}
+                      </td>
+                      <td className="h-12 px-2 border-b tabular-nums font-bold whitespace-nowrap" style={{ borderColor: LINE, color: effective.isOnSale ? TERRA : INK }}>
                         {formatCurrency(effective.currentPrice)}
-                      </span>
-                      {effective.isOnSale && (
-                        <>
-                          <span className="text-xs text-muted/60 line-through tabular-nums">
-                            {formatCurrency(effective.originalPrice)}
+                      </td>
+                      <td className="h-12 px-2 border-b" style={{ borderColor: LINE }}>
+                        <div className="flex items-center justify-center gap-0.5">
+                          {[15, 20, 30, 50].map(pct => {
+                            const isActivePct = isItemOnSale && itemDiscount === pct;
+                            return (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => updateProductSale(p.id, { isOnSale: !isActivePct, discountPercent: pct })}
+                                className="h-6 w-7 text-[10px] font-bold tabular-nums border cursor-pointer transition-colors"
+                                style={{
+                                  borderColor: isActivePct ? TERRA : LINE,
+                                  backgroundColor: isActivePct ? TERRA : CANVAS,
+                                  color: isActivePct ? CANVAS : META
+                                }}
+                                title={isActivePct ? `Remove ${pct}% discount` : `Set ${pct}% off`}
+                              >
+                                {pct}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td className="h-12 px-2 border-b" style={{ borderColor: LINE }}>
+                        <div className="flex items-center justify-center gap-0.5">
+                          {[
+                            { label: 'Off', mins: null },
+                            { label: '15m', mins: 15 },
+                            { label: '30m', mins: 30 },
+                            { label: '1h', mins: 60 },
+                            { label: '24h', mins: 1440 }
+                          ].map(opt => {
+                            const timerActive = isItemOnSale && (opt.mins === null ? !countdown : false);
+                            return (
+                              <button
+                                key={opt.label}
+                                type="button"
+                                disabled={!isItemOnSale}
+                                onClick={() => updateProductSale(p.id, {
+                                  isOnSale: true,
+                                  discountPercent: itemDiscount,
+                                  durationMinutes: opt.mins
+                                })}
+                                className="h-6 w-7 text-[9px] font-semibold tabular-nums border cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                style={{
+                                  borderColor: timerActive ? INK : LINE,
+                                  backgroundColor: timerActive ? INK : CANVAS,
+                                  color: timerActive ? CANVAS : META
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {countdown && (
+                          <span className="block text-center text-[10px] tabular-nums mt-1" style={{ color: TERRA }}>
+                            {countdown}
                           </span>
-                          <span className="text-[10px] bg-[#C43C30] text-[#FAF9F7] font-bold px-1.5 py-0.2 rounded-tight">
-                            −{effective.discountPercent}%
+                        )}
+                      </td>
+                      <td className="h-12 px-2 border-b text-center" style={{ borderColor: LINE }}>
+                        {isItemOnSale ? (
+                          <button
+                            type="button"
+                            onClick={() => updateProductSale(p.id, { isOnSale: false, discountPercent: 0 })}
+                            className="text-[10px] font-bold uppercase tracking-wider cursor-pointer hover:opacity-70 transition-opacity"
+                            style={{ color: TERRA }}
+                          >
+                            End sale
+                          </button>
+                        ) : (
+                          <span className="text-[10px] uppercase font-semibold" style={{ color: META }}>
+                            {effective.isOnSale ? 'Storewide' : 'Regular'}
                           </span>
-                          {isStorewideApplied && (
-                            <span className="text-[10px] bg-primary text-canvas font-semibold px-1.5 py-0.2 rounded-tight uppercase">
-                              Storewide
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+          </table>
+        </section>
 
-                {/* Actions Row */}
-                <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1">
-                    {[10, 20, 30, 50].map(pct => {
-                      const isActivePct = isItemOnSale && itemDiscount === pct;
-                      return (
-                        <button
-                          key={pct}
-                          type="button"
-                          onClick={() =>
-                            updateProductSale(p.id, {
-                              isOnSale: !isActivePct,
-                              discountPercent: pct
-                            })
-                          }
-                          className={`h-7 px-2 text-xs font-semibold rounded-tight border transition-all cursor-pointer ${
-                            isActivePct
-                              ? 'bg-[#C43C30] text-canvas border-[#C43C30] font-bold'
-                              : 'bg-surface text-muted border-border hover:text-primary hover:border-primary/40'
-                          }`}
-                          title={isActivePct ? `Remove ${pct}% Discount` : `Set ${pct}% Off`}
-                        >
-                          {pct}%
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {isItemOnSale ? (
-                    <button
-                      type="button"
-                      onClick={() => updateProductSale(p.id, { isOnSale: false, discountPercent: 0 })}
-                      className="h-7 px-3 text-xs uppercase font-semibold rounded-tight border bg-danger-light text-danger border-danger/30 hover:bg-danger/15 transition-all cursor-pointer"
-                    >
-                      End Sale
-                    </button>
-                  ) : (
-                    <span className="text-[11px] font-medium text-muted">
-                      {isStorewideApplied ? 'Storewide Active' : 'Regular Price'}
+        {/* Coupon ledger */}
+        <section className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+          <SectionHead title="Coupon Codes" note={`${coupons.length} active`} />
+          {coupons.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs" style={{ color: META }}>
+              No coupons yet. Create one on the left.
+            </p>
+          ) : (
+            <div className="divide-y" style={{ borderColor: LINE }}>
+              {coupons.map(c => (
+                <div key={c.code} className="flex items-center justify-between gap-3 px-4 h-12 text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="font-bold tabular-nums" style={{ color: INK }}>{c.code}</span>
+                    <span className="border px-1.5 py-0.5 text-[10px] font-bold tabular-nums" style={{ borderColor: LINE, color: OCHRE }}>
+                      {c.discountPercent}% off
                     </span>
-                  )}
-                </div>
-
-                {/* Optional Flash-Sale Timer Controls */}
-                {isItemOnSale && (
-                  <div className="pt-2.5 border-t border-border/60 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-muted flex items-center gap-1 tabular-nums">
-                      <Clock size={12} weight="bold" className={countdown ? 'text-[#C43C30]' : 'text-muted'} />
-                      <span>{countdown ? countdown : 'No Timer'}</span>
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {[
-                        { label: 'Off', mins: null },
-                        { label: '15m', mins: 15 },
-                        { label: '30m', mins: 30 },
-                        { label: '1h', mins: 60 },
-                        { label: '24h', mins: 1440 }
-                      ].map(opt => (
-                        <button
-                          key={opt.label}
-                          type="button"
-                          onClick={() =>
-                            updateProductSale(p.id, {
-                              isOnSale: true,
-                              discountPercent: itemDiscount,
-                              durationMinutes: opt.mins
-                            })
-                          }
-                          className={`h-6 px-1.5 text-[11px] font-semibold rounded-tight border transition-all cursor-pointer ${
-                            opt.mins === null && !countdown
-                              ? 'bg-primary text-canvas border-primary'
-                              : 'bg-surface text-muted border-border hover:text-primary hover:border-primary/40'
-                          }`}
-                          title={opt.mins ? `Set ${opt.label} flash timer` : 'Remove timer'}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
+                    <span className="truncate text-[11px]" style={{ color: META }}>{c.label}</span>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCoupon(c.code)}
+                    className="text-[10px] font-bold uppercase tracking-wider cursor-pointer hover:opacity-70 transition-opacity shrink-0"
+                    style={{ color: TERRA }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

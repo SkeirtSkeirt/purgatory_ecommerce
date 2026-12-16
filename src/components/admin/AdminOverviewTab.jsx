@@ -1,13 +1,72 @@
 import React from 'react';
 import {
-  TrendUp, ShoppingBag, WarningCircle, ArrowCounterClockwise,
-  ArrowRight, Sparkle
-} from '@phosphor-icons/react';
-import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend
 } from 'recharts';
 import { formatCurrency } from '../../lib/pricing';
+
+// Ledger palette
+const CANVAS = '#F5F3EE';
+const PANEL = '#EBE8E1';
+const INK = '#1A1918';
+const META = '#6E6A63';
+const LINE = '#D6D2C9';
+const FOREST = '#2D5A3C';
+const OCHRE = '#9A6715';
+const TERRA = '#9E3328';
+
+// Sharp, dark tooltip shared by all four charts
+const TOOLTIP_STYLE = {
+  backgroundColor: INK,
+  border: 'none',
+  borderRadius: 0,
+  color: CANVAS,
+  fontSize: 11,
+  fontFamily: 'Inter, sans-serif',
+  padding: '8px 10px',
+  boxShadow: 'none'
+};
+const TOOLTIP_ITEM = { color: CANVAS, fontSize: 11 };
+const TOOLTIP_LABEL = { color: META, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 };
+
+const axisTick = { fill: META, fontSize: 10 };
+
+function KpiCell({ label, value, context, contextColor, accent, isLast }) {
+  return (
+    <div
+      className={`p-5 ${isLast ? '' : 'border-b lg:border-b-0 lg:border-r'}`}
+      style={{ borderColor: LINE }}
+    >
+      <span className="block text-[11px] uppercase tracking-wider font-semibold mb-2" style={{ color: META }}>
+        {label}
+      </span>
+      <div className="text-[24px] leading-none font-medium tabular-nums" style={{ color: accent || INK }}>
+        {value}
+      </div>
+      <div className="text-[11px] mt-2 tabular-nums" style={{ color: contextColor || META }}>
+        {context}
+      </div>
+    </div>
+  );
+}
+
+function ChartFrame({ title, note, children }) {
+  return (
+    <div className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+      <div className="flex items-center justify-between px-4 h-10 border-b" style={{ borderColor: LINE, backgroundColor: PANEL }}>
+        <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: INK }}>
+          {title}
+        </span>
+        {note && (
+          <span className="text-[10px] uppercase tracking-wider font-medium tabular-nums" style={{ color: META }}>
+            {note}
+          </span>
+        )}
+      </div>
+      <div className="p-3 sm:p-4">{children}</div>
+    </div>
+  );
+}
 
 export default function AdminOverviewTab({
   dateFilter,
@@ -27,85 +86,112 @@ export default function AdminOverviewTab({
   inventoryStockData,
   onNavigateToTab,
   brokenSizeRuns = [],
-  onStageFlashPromo
+  onStageFlashPromo,
+  unitsInStock = 0,
+  strandedUnits = 0,
+  unfulfilledCount = 0,
+  inTransitCount = 0,
+  dateFilterLabel = 'last 30 days',
+  exportMenu
 }) {
   return (
-    <div className="space-y-6 font-sans">
-      {/* 0. BROKEN SIZE RUNS — deterministic dead-stock detection. Rendered
-          only when flagged; utilitarian 1px-bordered panel, no shadows/pills. */}
+    <div className="space-y-5">
+      {/* 1. Connected KPI strip — one hairline grid, no cards */}
+      <section
+        aria-label="Key metrics"
+        className="grid grid-cols-2 lg:grid-cols-4 border"
+        style={{ borderColor: LINE, backgroundColor: CANVAS }}
+      >
+        <KpiCell
+          label="Gross Revenue"
+          value={formatCurrency(totalRevenue)}
+          context={`${activeOrdersCount} consignments · ${dateFilterLabel}`}
+        />
+        <KpiCell
+          label="Active Orders"
+          value={activeOrdersCount}
+          context={`${unfulfilledCount} unfulfilled · ${inTransitCount} in transit`}
+          isLast={false}
+        />
+        <KpiCell
+          label="Units in Stock"
+          value={unitsInStock.toLocaleString()}
+          context={
+            lowStockVariants.length > 0
+              ? `${lowStockVariants.length} variants at 5 or fewer`
+              : 'no low-stock variants'
+          }
+          contextColor={lowStockVariants.length > 0 ? OCHRE : META}
+        />
+        <KpiCell
+          label="Broken Size SKUs"
+          value={brokenSizeRuns.length}
+          context={
+            brokenSizeRuns.length > 0
+              ? `${strandedUnits} units stranded, awaiting markdown`
+              : 'all size runs intact'
+          }
+          accent={brokenSizeRuns.length > 0 ? TERRA : INK}
+          isLast
+        />
+      </section>
+
+      {/* 2. Broken size runs alert strip — ochre left accent, ledger rows */}
       {brokenSizeRuns.length > 0 && (
-        <section
-          aria-label="Broken size runs"
-          className="bg-surface border border-danger/40 rounded-card overflow-hidden"
-        >
-          <div className="px-5 sm:px-6 py-4 border-b border-danger/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 text-danger">
-              <WarningCircle size={18} weight="bold" className="shrink-0" />
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider block">
-                  Broken Size Runs // {brokenSizeRuns.length} SKUS
-                </span>
-                <span className="text-xs text-muted font-medium">
-                  Core sizes sold through while tail sizes sit stranded — candidates for a clearance markdown.
-                </span>
-              </div>
-            </div>
+        <section aria-label="Broken size runs" className="border" style={{ borderColor: LINE, borderLeft: `3px solid ${OCHRE}`, backgroundColor: CANVAS }}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 h-11 border-b" style={{ borderColor: LINE }}>
+            <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: OCHRE }}>
+              Broken size runs · {brokenSizeRuns.length} SKUs flagged
+            </span>
+            <span className="text-[11px]" style={{ color: META }}>
+              Core sizes sold through; tail sizes stranded. Stage a clearance markdown per SKU.
+            </span>
           </div>
 
-          {/* Column headings (desktop) */}
-          <div className="hidden lg:grid grid-cols-[minmax(0,2.2fr)_1.1fr_1.5fr_auto_auto] gap-4 px-6 py-2.5 text-[10px] uppercase tracking-wider text-muted font-bold border-b border-border bg-canvas/50">
+          {/* Desktop column headings */}
+          <div
+            className="hidden lg:grid grid-cols-[minmax(0,2fr)_1fr_1.4fr_auto_auto] gap-4 px-4 py-2 text-[10px] uppercase tracking-wider font-bold border-b"
+            style={{ color: META, borderColor: LINE, backgroundColor: PANEL }}
+          >
             <span>Product / SKU</span>
-            <span>Out-of-Stock Sizes</span>
-            <span>Stranded Stock</span>
-            <span className="text-center">Suggested Markdown</span>
+            <span>Out of stock</span>
+            <span>Stranded stock</span>
+            <span className="text-center">Markdown</span>
             <span className="text-right">Action</span>
           </div>
 
-          <div className="divide-y divide-border">
+          <div className="divide-y" style={{ borderColor: LINE }}>
             {brokenSizeRuns.map(item => (
               <div
                 key={item.productId}
-                className="px-5 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-[minmax(0,2.2fr)_1.1fr_1.5fr_auto_auto] gap-3 lg:gap-4 lg:items-center"
+                className="px-4 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_1fr_1.4fr_auto_auto] gap-2 lg:gap-4 lg:items-center text-xs"
               >
-                {/* Product identity */}
                 <div className="min-w-0">
-                  <span className="text-sm font-bold text-primary truncate block">{item.title}</span>
-                  <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">SKU: {item.sku}</span>
-                </div>
-
-                {/* Depleted sizes */}
-                <div className="text-xs">
-                  <span className="lg:hidden text-[10px] uppercase tracking-wider text-muted font-bold mr-1">Out:</span>
-                  <span className="text-danger font-semibold tabular-nums">
-                    OUT: {item.depletedSizes.join(', ')}
+                  <span className="block font-semibold truncate" style={{ color: INK }}>{item.title}</span>
+                  <span className="block text-[10px] uppercase tracking-wider mt-0.5 tabular-nums" style={{ color: META }}>
+                    {item.sku}
                   </span>
                 </div>
-
-                {/* Stranded sizes */}
-                <div className="text-xs">
-                  <span className="lg:hidden text-[10px] uppercase tracking-wider text-muted font-bold mr-1">Stranded:</span>
-                  <span className="text-primary font-semibold tabular-nums">
-                    STRANDED: {item.strandedSizes.map(s => `${s.size} (${s.qty})`).join(', ')}
-                  </span>
-                  <span className="text-muted font-medium"> · {item.totalStranded} units</span>
+                <div className="font-semibold tabular-nums" style={{ color: TERRA }}>
+                  {item.depletedSizes.join(', ')}
                 </div>
-
-                {/* Suggested markdown badge (sharp, outline — not a pill) */}
+                <div className="tabular-nums" style={{ color: INK }}>
+                  {item.strandedSizes.map(s => `${s.size} (${s.qty})`).join(', ')}
+                  <span style={{ color: META }}> · {item.totalStranded} units</span>
+                </div>
                 <div className="lg:text-center">
-                  <span className="inline-flex items-center h-7 px-2.5 border border-danger/40 rounded-tight text-xs font-bold text-danger tabular-nums bg-canvas">
-                    {item.suggestedDiscountPct}% OFF
+                  <span className="inline-flex h-6 items-center px-2 border text-[11px] font-bold tabular-nums" style={{ borderColor: LINE, color: OCHRE }}>
+                    {item.suggestedDiscountPct}% off
                   </span>
                 </div>
-
-                {/* Stage action */}
                 <div className="lg:text-right">
                   <button
                     type="button"
                     onClick={() => onStageFlashPromo && onStageFlashPromo(item)}
-                    className="w-full lg:w-auto inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-primary text-canvas text-xs font-semibold uppercase tracking-wider rounded-tight hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+                    className="w-full lg:w-auto h-8 px-3 text-[11px] font-bold uppercase tracking-wider border cursor-pointer transition-opacity hover:opacity-75"
+                    style={{ borderColor: INK, color: INK, backgroundColor: CANVAS }}
                   >
-                    <span>Stage Flash Promo</span>
-                    <ArrowRight size={13} weight="bold" />
+                    Stage Flash Promo &rarr;
                   </button>
                 </div>
               </div>
@@ -113,346 +199,128 @@ export default function AdminOverviewTab({
           </div>
         </section>
       )}
-      {/* 1. GLOBAL FILTER TOOLBAR */}
-      <div className="bg-surface border border-border rounded-card p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-2xs">
-        <div>
-          <span className="text-xs uppercase tracking-wider text-muted font-bold block">
-            Executive Controls
-          </span>
-          <span className="text-sm font-bold text-primary tracking-tight">
-            Telemetry Scope & Cohorts
-          </span>
-        </div>
 
-        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-3">
-          {/* Filter 1: Date Range */}
-          <div className="grid grid-cols-4 sm:flex items-center gap-1 bg-canvas p-1 rounded-tight border border-border">
-            {[
-              { label: '7D', value: '7' },
-              { label: '14D', value: '14' },
-              { label: '30D', value: '30' },
-              { label: 'All', value: 'all' },
-            ].map(d => (
+      {/* 3. Scope filters — one hairline toolbar row */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border px-4 py-3" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+        <span className="text-[10px] uppercase tracking-wider font-bold" style={{ color: META }}>
+          Scope
+        </span>
+        <div className="flex items-center border" style={{ borderColor: LINE }}>
+          {[
+            { label: '7d', value: '7' },
+            { label: '14d', value: '14' },
+            { label: '30d', value: '30' },
+            { label: 'All', value: 'all' }
+          ].map(d => {
+            const isActive = dateFilter === d.value;
+            return (
               <button
                 key={d.value}
                 type="button"
                 onClick={() => setDateFilter(d.value)}
-                className={`px-3 py-1.5 sm:py-1 rounded-tight text-xs font-semibold transition-all cursor-pointer text-center ${
-                  dateFilter === d.value
-                    ? 'bg-primary text-canvas font-bold shadow-xs'
-                    : 'text-muted hover:text-primary hover:bg-surface'
-                }`}
+                className="h-7 px-3 text-[11px] font-semibold tabular-nums cursor-pointer border-r last:border-r-0 transition-colors"
+                style={{
+                  borderColor: LINE,
+                  backgroundColor: isActive ? INK : 'transparent',
+                  color: isActive ? CANVAS : META
+                }}
               >
                 {d.label}
               </button>
-            ))}
-          </div>
-
-          {/* Filter 2: Category Selector */}
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="text-muted text-xs font-semibold uppercase shrink-0">Category:</span>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="flex-1 sm:flex-none bg-canvas border border-border rounded-tight px-3 py-1.5 text-xs text-primary focus:outline-none focus:border-primary cursor-pointer font-medium"
-            >
-              <option value="All">All Categories</option>
-              <option value="Tops">Tops</option>
-              <option value="Bottoms">Bottoms</option>
-              <option value="Outerwear">Outerwear</option>
-              <option value="Footwear">Footwear</option>
-            </select>
-          </div>
-
-          {/* Filter 3: Order Status Selector */}
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="text-muted text-xs font-semibold uppercase shrink-0">Status:</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="flex-1 sm:flex-none bg-canvas border border-border rounded-tight px-3 py-1.5 text-xs text-primary focus:outline-none focus:border-primary cursor-pointer font-medium"
-            >
-              <option value="All">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="processing">Atelier Packed</option>
-              <option value="shipped">In Transit</option>
-              <option value="out_for_delivery">Out for Delivery</option>
-              <option value="delivered">Delivered</option>
-              <option value="refunded">Refunded</option>
-            </select>
-          </div>
+            );
+          })}
         </div>
+        <label className="flex items-center gap-2 text-[11px]" style={{ color: META }}>
+          Category
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="h-7 px-2 border text-[11px] font-medium cursor-pointer focus:outline-none"
+            style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+          >
+            <option value="All">All</option>
+            <option value="Tops">Tops</option>
+            <option value="Bottoms">Bottoms</option>
+            <option value="Outerwear">Outerwear</option>
+            <option value="Footwear">Footwear</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-[11px]" style={{ color: META }}>
+          Status
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-7 px-2 border text-[11px] font-medium cursor-pointer focus:outline-none"
+            style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+          >
+            <option value="All">All</option>
+            <option value="pending">Pending</option>
+            <option value="processing">Processing</option>
+            <option value="shipped">In Transit</option>
+            <option value="out_for_delivery">Out for Delivery</option>
+            <option value="delivered">Delivered</option>
+            <option value="refunded">Refunded</option>
+          </select>
+        </label>
+        {exportMenu && <div className="ml-auto flex items-center gap-3">{exportMenu}<span className="text-[11px] tabular-nums" style={{ color: META }}>{filteredOrders.length} orders in scope{totalRefundedAmount > 0 && ` · ${formatCurrency(totalRefundedAmount)} refunded`}</span></div>}
+        {!exportMenu && <span className="ml-auto text-[11px] tabular-nums" style={{ color: META }}>
+          {filteredOrders.length} orders in scope
+          {totalRefundedAmount > 0 && ` · ${formatCurrency(totalRefundedAmount)} refunded`}
+        </span>}
       </div>
 
-      {/* 2. EXECUTIVE PERFORMANCE METRICS GRID */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        {/* Net Realized Revenue */}
-        <div className="bg-surface border border-border rounded-card p-5 sm:p-6 flex flex-col justify-between shadow-2xs">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-xs uppercase tracking-wider font-bold">
-              Net Realized Turnover
-            </span>
-            <div className="w-7 h-7 rounded-tight bg-canvas border border-border flex items-center justify-center text-primary">
-              <TrendUp size={14} weight="bold" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="text-2xl sm:text-3xl font-bold text-primary tabular-nums tracking-tight">
-              {formatCurrency(totalRevenue)}
-            </div>
-          </div>
-        </div>
-
-        {/* Consignments Count */}
-        <div className="bg-surface border border-border rounded-card p-5 sm:p-6 flex flex-col justify-between shadow-2xs">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-xs uppercase tracking-wider font-bold">
-              Consignments Volume
-            </span>
-            <div className="w-7 h-7 rounded-tight bg-canvas border border-border flex items-center justify-center text-primary">
-              <ShoppingBag size={14} weight="bold" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="text-2xl sm:text-3xl font-bold text-primary tabular-nums tracking-tight">
-              {filteredOrders.length}
-            </div>
-          </div>
-        </div>
-
-        {/* Low-Stock Variants Flagged */}
-        <div
-          onClick={() => onNavigateToTab && onNavigateToTab('inventory')}
-          className="bg-surface border border-border hover:border-danger/50 rounded-card p-5 sm:p-6 flex flex-col justify-between shadow-2xs cursor-pointer transition-all group"
-          title="Click to view and adjust flagged stock in Inventory Matrix"
-        >
-          <div className="flex items-center justify-between text-muted group-hover:text-danger transition-colors">
-            <span className="text-xs uppercase tracking-wider font-bold">
-              Running Low
-            </span>
-            <span className="text-xs text-muted font-semibold flex items-center gap-1 group-hover:text-danger group-hover:underline">
-              Restock →
-            </span>
-          </div>
-          <div className="mt-4">
-            <div className="text-2xl sm:text-3xl font-bold text-danger tabular-nums tracking-tight">
-              {lowStockVariants.length}
-            </div>
-            <div className="text-xs text-danger mt-2 flex items-center gap-1 font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-danger animate-pulse" />
-              <span>5 or fewer left in stock</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Refund Volume */}
-        <div className="bg-surface border border-border rounded-card p-5 sm:p-6 flex flex-col justify-between shadow-2xs">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-xs uppercase tracking-wider font-bold">
-              Restored & Refunded
-            </span>
-            <div className="w-7 h-7 rounded-tight bg-canvas border border-border flex items-center justify-center text-danger">
-              <ArrowCounterClockwise size={14} weight="bold" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="text-2xl sm:text-3xl font-bold text-muted tabular-nums tracking-tight">
-              {formatCurrency(totalRefundedAmount)}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. REAL-TIME LOW-STOCK TELEMETRY TICKER */}
-      {lowStockVariants.length > 0 && (
-        <div className="bg-danger-light/50 border border-danger/30 rounded-card p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-danger/20 gap-3">
-            <div className="flex items-center gap-2.5 text-danger">
-              <WarningCircle size={18} weight="bold" className="shrink-0" />
-              <span className="text-xs font-bold uppercase tracking-wider">
-                Real-Time Stock Alerts ({lowStockVariants.length} Variants Flagged)
-              </span>
-            </div>
-            {onNavigateToTab && (
-              <button
-                type="button"
-                onClick={() => onNavigateToTab('inventory')}
-                className="text-xs font-semibold uppercase tracking-wider text-danger hover:underline inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Open Inventory Matrix</span>
-                <ArrowRight size={13} weight="bold" />
-              </button>
-            )}
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {lowStockVariants.slice(0, 8).map(v => (
-              <div
-                key={v.variantId}
-                className="bg-surface p-3 rounded-tight border border-border text-xs flex flex-col justify-between shadow-2xs"
-              >
-                <div>
-                  <span className="text-[10px] text-muted uppercase tracking-wider block font-semibold">
-                    {v.category}
-                  </span>
-                  <span className="font-semibold text-primary truncate block mt-0.5">
-                    {v.productName}
-                  </span>
-                  <span className="text-muted text-xs block mt-0.5 font-medium">
-                    {v.colorName} · Size {v.size}
-                  </span>
-                </div>
-                <div className="mt-3 pt-2 border-t border-border/60 flex items-center justify-between">
-                  <span className="text-xs text-muted">Available:</span>
-                  <span className="font-bold text-danger tabular-nums">
-                    {v.stockCount === 0 ? 'SOLD OUT' : `${v.stockCount} units`}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 4. RECHARTS ANALYTICAL MODELS (2x2 Grid) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* GRAPH 1: Revenue Over Time */}
-        <div className="bg-surface border border-border rounded-card p-4 sm:p-6 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
-            <div>
-              <span className="text-xs uppercase tracking-wider text-muted font-bold block">
-                Financial Velocity
-              </span>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-primary mt-0.5">
-                1. Turnover Over Time
-              </h3>
-            </div>
-            <span className="text-xs font-bold text-primary tabular-nums bg-canvas px-2.5 py-1 rounded-tight border border-border">
-              {formatCurrency(totalRevenue)}
-            </span>
-          </div>
-
-          <div className="h-64 mt-6 w-full">
+      {/* 4. Charts — 65/35 rows, hairline frames */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-4">
+        {/* Turnover over time */}
+        <ChartFrame title="Turnover Over Time" note={formatCurrency(totalRevenue)}>
+          <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={revenueOverTimeData} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="purgatoryOverviewGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#C43C30" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#C43C30" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#E5E4E0" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="date" stroke="#82807A" fontSize={11} tickLine={false} axisLine={false} />
+                <CartesianGrid stroke={LINE} strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="date" stroke={LINE} tick={axisTick} tickLine={false} axisLine={{ stroke: LINE }} />
                 <YAxis
-                  stroke="#82807A"
-                  fontSize={11}
+                  stroke={LINE}
+                  tick={axisTick}
                   tickLine={false}
                   axisLine={false}
                   width={56}
                   tickFormatter={(v) => (v >= 1000 ? `₱${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : `₱${v}`)}
                 />
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#FAF9F7',
-                    borderColor: '#E5E4E0',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontFamily: 'Inter, sans-serif',
-                    color: '#0C0C0B',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.06)'
-                  }}
+                  contentStyle={TOOLTIP_STYLE}
+                  itemStyle={TOOLTIP_ITEM}
+                  labelStyle={TOOLTIP_LABEL}
+                  cursor={{ stroke: META, strokeWidth: 1, strokeDasharray: '3 3' }}
                   formatter={(val) => [formatCurrency(val), 'Revenue']}
                 />
                 <Area
                   type="monotone"
                   dataKey="revenue"
-                  stroke="#C43C30"
-                  strokeWidth={2.25}
-                  activeDot={{ r: 4, fill: '#C43C30', stroke: '#FAF9F7', strokeWidth: 2 }}
-                  fillOpacity={1}
-                  fill="url(#purgatoryOverviewGradient)"
+                  stroke={INK}
+                  strokeWidth={1.5}
+                  fill={INK}
+                  fillOpacity={0.07}
+                  activeDot={{ r: 3, fill: INK, stroke: CANVAS, strokeWidth: 1 }}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </ChartFrame>
 
-        {/* GRAPH 2: Sales by Category */}
-        <div className="bg-surface border border-border rounded-card p-4 sm:p-6 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
-            <div>
-              <span className="text-xs uppercase tracking-wider text-muted font-bold block">
-                Category Segments
-              </span>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-primary mt-0.5">
-                2. Sales by Division
-              </h3>
-            </div>
-            <span className="text-xs font-semibold text-muted uppercase">Gross Sales & Volume</span>
-          </div>
-
-          <div className="h-64 mt-6 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={salesByCategoryData} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
-                <CartesianGrid stroke="#E5E4E0" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="category" stroke="#82807A" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis
-                  stroke="#82807A"
-                  fontSize={11}
-                  tickLine={false}
-                  axisLine={false}
-                  width={56}
-                  tickFormatter={(v) => (v >= 1000 ? `₱${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : `₱${v}`)}
-                />
-                <Tooltip
-                  cursor={{ fill: '#E5E4E0', opacity: 0.35 }}
-                  contentStyle={{
-                    backgroundColor: '#FAF9F7',
-                    borderColor: '#E5E4E0',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontFamily: 'Inter, sans-serif',
-                    color: '#0C0C0B',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.06)'
-                  }}
-                  formatter={(val, name) => [name === 'revenue' ? formatCurrency(val) : val, name === 'revenue' ? 'Revenue' : 'Units Sold']}
-                />
-                <Bar dataKey="revenue" radius={[4, 4, 0, 0]} maxBarSize={44}>
-                  {salesByCategoryData.map((_, index) => {
-                    const palette = ['#0C0C0B', '#C43C30', '#52525B', '#8B847A'];
-                    return <Cell key={`cat-cell-${index}`} fill={palette[index % palette.length]} />;
-                  })}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* GRAPH 3: Order Status Breakdown */}
-        <div className="bg-surface border border-border rounded-card p-4 sm:p-6 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
-            <div>
-              <span className="text-xs uppercase tracking-wider text-muted font-bold block">
-                Fulfillment Distribution
-              </span>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-primary mt-0.5">
-                3. Order Status Breakdown
-              </h3>
-            </div>
-            <span className="text-xs font-semibold text-muted uppercase">Lifecycle Distribution</span>
-          </div>
-
-          <div className="h-64 mt-6 w-full flex items-center justify-center">
+        {/* Order status breakdown */}
+        <ChartFrame title="Order Status" note={`${filteredOrders.length} orders`}>
+          <div className="h-60 w-full flex items-center justify-center">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={orderStatusData}
                   cx="50%"
-                  cy="46%"
-                  innerRadius={52}
-                  outerRadius={80}
-                  paddingAngle={3}
-                  stroke="none"
+                  cy="44%"
+                  innerRadius={48}
+                  outerRadius={74}
+                  paddingAngle={2}
+                  stroke={CANVAS}
+                  strokeWidth={1}
                   dataKey="value"
                 >
                   {orderStatusData.map((entry, index) => (
@@ -460,73 +328,100 @@ export default function AdminOverviewTab({
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#FAF9F7',
-                    borderColor: '#E5E4E0',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontFamily: 'Inter, sans-serif',
-                    color: '#0C0C0B',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.06)'
-                  }}
+                  contentStyle={TOOLTIP_STYLE}
+                  itemStyle={TOOLTIP_ITEM}
+                  labelStyle={TOOLTIP_LABEL}
                   formatter={(val, name) => [`${val} orders`, name]}
                 />
                 <Legend
-                  iconType="circle"
-                  iconSize={8}
-                  wrapperStyle={{ paddingTop: '8px' }}
-                  formatter={(val) => <span style={{ color: '#0C0C0B', fontSize: '11px', fontWeight: '600' }}>{val}</span>}
+                  iconType="square"
+                  iconSize={7}
+                  wrapperStyle={{ paddingTop: '6px' }}
+                  formatter={(val) => <span style={{ color: INK, fontSize: '10px', fontWeight: 600 }}>{val}</span>}
                 />
               </PieChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </ChartFrame>
 
-        {/* GRAPH 4: Inventory / Low-Stock Levels */}
-        <div className="bg-surface border border-border rounded-card p-4 sm:p-6 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
-            <div>
-              <span className="text-xs uppercase tracking-wider text-muted font-bold block">
-                Warehouse Stock Matrix
-              </span>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-primary mt-0.5">
-                4. Variant Inventory Levels
-              </h3>
-            </div>
-            <span className="text-xs text-danger font-semibold uppercase">
-              5 or fewer left flagged in red
-            </span>
-          </div>
-
-          <div className="h-64 mt-6 w-full">
+        {/* Sales by category */}
+        <ChartFrame title="Sales by Division" note="gross + units">
+          <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={inventoryStockData} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#E5E4E0" strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" stroke="#82807A" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis dataKey="shortName" type="category" stroke="#0C0C0B" fontSize={10} tickLine={false} axisLine={false} width={88} />
-                <Tooltip
-                  cursor={{ fill: '#E5E4E0', opacity: 0.35 }}
-                  contentStyle={{
-                    backgroundColor: '#FAF9F7',
-                    borderColor: '#E5E4E0',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontFamily: 'Inter, sans-serif',
-                    color: '#0C0C0B',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.06)'
-                  }}
-                  formatter={(val, _, item) => [`${val} units`, item.payload.name]}
+              <BarChart data={salesByCategoryData} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+                <CartesianGrid stroke={LINE} strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="category" stroke={LINE} tick={axisTick} tickLine={false} axisLine={{ stroke: LINE }} />
+                <YAxis
+                  stroke={LINE}
+                  tick={axisTick}
+                  tickLine={false}
+                  axisLine={false}
+                  width={56}
+                  tickFormatter={(v) => (v >= 1000 ? `₱${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : `₱${v}`)}
                 />
-                <Bar dataKey="stock" radius={[0, 4, 4, 0]} barSize={14}>
-                  {inventoryStockData.map((entry, index) => (
-                    <Cell key={`stock-cell-${index}`} fill={entry.isLow ? '#C43C30' : '#2E5A44'} />
+                <Tooltip
+                  cursor={{ fill: PANEL, opacity: 0.5 }}
+                  contentStyle={TOOLTIP_STYLE}
+                  itemStyle={TOOLTIP_ITEM}
+                  labelStyle={TOOLTIP_LABEL}
+                  formatter={(val, name) => [name === 'revenue' ? formatCurrency(val) : `${val} units`, name === 'revenue' ? 'Revenue' : 'Units']}
+                />
+                <Bar dataKey="revenue" maxBarSize={36}>
+                  {salesByCategoryData.map((_, index) => (
+                    <Cell key={`cat-cell-${index}`} fill={[INK, TERRA, META, LINE][index % 4]} />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </ChartFrame>
+
+        {/* Variant inventory levels */}
+        <ChartFrame title="Variant Inventory Levels" note="12 lowest">
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={inventoryStockData} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke={LINE} strokeDasharray="3 3" horizontal={false} />
+                <XAxis type="number" stroke={LINE} tick={axisTick} tickLine={false} axisLine={false} />
+                <YAxis dataKey="shortName" type="category" stroke={INK} tick={{ fill: INK, fontSize: 10 }} tickLine={false} axisLine={false} width={88} />
+                <Tooltip
+                  cursor={{ fill: PANEL, opacity: 0.5 }}
+                  contentStyle={TOOLTIP_STYLE}
+                  itemStyle={TOOLTIP_ITEM}
+                  labelStyle={TOOLTIP_LABEL}
+                  formatter={(val, _, item) => [`${val} units`, item.payload.name]}
+                />
+                <Bar dataKey="stock" barSize={12}>
+                  {inventoryStockData.map((entry, index) => (
+                    <Cell key={`stock-cell-${index}`} fill={entry.stock === 0 ? TERRA : entry.isLow ? OCHRE : INK} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </ChartFrame>
       </div>
+
+      {/* 5. Low-stock pointer — single line, progressive disclosure to Inventory */}
+      {lowStockVariants.length > 0 && (
+        <div className="flex items-center justify-between border px-4 py-2.5 text-xs" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+          <span style={{ color: INK }}>
+            <span className="inline-block w-1.5 h-1.5 mr-2 align-middle" style={{ backgroundColor: OCHRE }} />
+            <span className="font-semibold tabular-nums">{lowStockVariants.length}</span> variants are at
+            5 units or fewer, <span className="font-semibold tabular-nums">{lowStockVariants.filter(v => v.stockCount === 0).length}</span> of them sold out.
+          </span>
+          {onNavigateToTab && (
+            <button
+              type="button"
+              onClick={() => onNavigateToTab('inventory')}
+              className="text-[11px] font-bold uppercase tracking-wider cursor-pointer hover:opacity-70 transition-opacity whitespace-nowrap ml-4"
+              style={{ color: INK }}
+            >
+              Open Inventory &rarr;
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,28 +1,68 @@
 import React, { useState, useMemo } from 'react';
-import {
-  MagnifyingGlass, ArrowClockwise, ArrowCounterClockwise,
-  Check, XCircle, ArrowRight
-} from '@phosphor-icons/react';
 import { formatCurrency } from '../../lib/pricing';
+
+// Ledger palette
+const CANVAS = '#F5F3EE';
+const PANEL = '#EBE8E1';
+const INK = '#1A1918';
+const META = '#6E6A63';
+const LINE = '#D6D2C9';
+const FOREST = '#2D5A3C';
+const OCHRE = '#9A6715';
+const TERRA = '#9E3328';
+
+// Square status dot + label per fulfillment stage
+const STATUS_META = {
+  pending: { label: 'Pending', color: META },
+  processing: { label: 'Processing', color: INK },
+  shipped: { label: 'In Transit', color: INK },
+  out_for_delivery: { label: 'Out for Delivery', color: OCHRE },
+  delivered: { label: 'Delivered', color: FOREST },
+  refunded: { label: 'Refunded', color: TERRA }
+};
+
+// Manual courier progression: one click to the next stage, plain labels
+const NEXT_MAP = {
+  pending: { next: 'processing', label: 'Mark Processing' },
+  processing: { next: 'shipped', label: 'Mark In Transit' },
+  shipped: { next: 'out_for_delivery', label: 'Mark Out for Delivery' },
+  out_for_delivery: { next: 'delivered', label: 'Mark Delivered' }
+};
+
+const FILTER_TABS = [
+  { key: 'All', label: 'All' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'processing', label: 'Processing' },
+  { key: 'shipped', label: 'In Transit' },
+  { key: 'out_for_delivery', label: 'Out for Delivery' },
+  { key: 'delivered', label: 'Delivered' },
+  { key: 'refunded', label: 'Refunded' }
+];
+
+function StatusDot({ status }) {
+  const meta = STATUS_META[status] || { label: status, color: META };
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <span className="inline-block w-1.5 h-1.5 shrink-0" style={{ backgroundColor: meta.color }} />
+      <span className="text-[11px] font-semibold" style={{ color: meta.color }}>{meta.label}</span>
+    </span>
+  );
+}
 
 export default function AdminOrdersTab({
   orders,
   updateOrderStatus,
   refundOrder,
-  onOpenTrackingModal
+  onOpenTrackingModal,
+  exportMenu
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');
+  const [expandedId, setExpandedId] = useState(null);
 
-  // Filtered orders with instant search
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
-      // 1. Status Filter
-      if (selectedStatus !== 'All' && order.status !== selectedStatus) {
-        return false;
-      }
-
-      // 2. Text Search Filter
+      if (selectedStatus !== 'All' && order.status !== selectedStatus) return false;
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
         const idMatch = order.id?.toLowerCase().includes(query);
@@ -34,17 +74,14 @@ export default function AdminOrdersTab({
           it.product_name?.toLowerCase().includes(query) ||
           it.category?.toLowerCase().includes(query)
         );
-
         if (!idMatch && !nameMatch && !emailMatch && !addressMatch && !cityMatch && !itemsMatch) {
           return false;
         }
       }
-
       return true;
     });
   }, [orders, selectedStatus, searchQuery]);
 
-  // Status counts for pills
   const statusCounts = useMemo(() => {
     const counts = { All: orders.length };
     orders.forEach(o => {
@@ -53,60 +90,19 @@ export default function AdminOrdersTab({
     return counts;
   }, [orders]);
 
-  const statusPills = [
-    { key: 'All', label: 'All Orders' },
-    { key: 'pending', label: 'Pending' },
-    { key: 'processing', label: 'Atelier Packed' },
-    { key: 'shipped', label: 'In Transit' },
-    { key: 'out_for_delivery', label: 'Out for Delivery' },
-    { key: 'delivered', label: 'Delivered' },
-    { key: 'refunded', label: 'Refunded' },
-  ];
+  const handleRefund = (order) => {
+    if (window.confirm(`Refund ${order.id} (${formatCurrency(order.total_amount)})? Purchased variants are returned to inventory.`)) {
+      refundOrder(order.id);
+      setExpandedId(null);
+    }
+  };
 
   return (
-    <div className="space-y-6 font-sans">
-      {/* 1. SEARCH & FILTER TOOLBAR */}
-      <div className="bg-surface border border-border rounded-card p-4 sm:p-5 space-y-4 shadow-2xs">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-          <div>
-            <span className="text-xs uppercase tracking-wider text-muted font-bold block">
-              Consignments Ledger
-            </span>
-            <span className="text-sm font-bold text-primary tracking-tight">
-              Order Fulfillment & Lifecycle
-            </span>
-          </div>
-
-          {/* Instant Search Bar */}
-          <div className="relative w-full sm:w-[340px]">
-            <MagnifyingGlass
-              size={15}
-              weight="bold"
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
-            />
-            <input
-              type="text"
-              placeholder="Search by ID, recipient, email, city..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-canvas border border-border rounded-tight pl-9 pr-8 py-2 text-xs text-primary focus:outline-none focus:border-primary placeholder:text-muted/60 transition-colors font-medium"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-primary cursor-pointer"
-                aria-label="Clear search"
-              >
-                <XCircle size={14} weight="fill" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Quick Status Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-2 border-t border-border">
-          {statusPills.map(tab => {
+    <div className="space-y-4">
+      {/* 1. Underline filter tabs + instant search, one hairline row */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b" style={{ borderColor: LINE }}>
+        <div className="flex items-center gap-5 overflow-x-auto -mb-px">
+          {FILTER_TABS.map(tab => {
             const isActive = selectedStatus === tab.key;
             const count = statusCounts[tab.key] || 0;
             return (
@@ -114,296 +110,286 @@ export default function AdminOrdersTab({
                 key={tab.key}
                 type="button"
                 onClick={() => setSelectedStatus(tab.key)}
-                className={`px-3.5 py-1.5 rounded-tight text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-2 cursor-pointer ${
-                  isActive
-                    ? 'bg-primary text-canvas font-bold shadow-xs'
-                    : 'bg-canvas hover:bg-surface text-muted hover:text-primary border border-border'
-                }`}
+                className="h-10 text-[11px] uppercase tracking-wider whitespace-nowrap cursor-pointer border-b-2 transition-colors"
+                style={{
+                  borderColor: isActive ? INK : 'transparent',
+                  color: isActive ? INK : META,
+                  fontWeight: isActive ? 700 : 500
+                }}
               >
-                <span>{tab.label}</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                    isActive
-                      ? 'bg-canvas/20 text-canvas'
-                      : 'bg-surface text-muted border border-border'
-                  }`}
-                >
+                {tab.label}
+                <span className="ml-1.5 text-[10px] font-bold tabular-nums" style={{ color: isActive ? INK : META }}>
                   {count}
                 </span>
               </button>
             );
           })}
         </div>
+        <div className="flex items-center gap-3 pb-2 lg:pb-0">
+          <input
+            type="text"
+            placeholder="Search order ID or customer..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full sm:w-[280px] h-8 px-3 border text-xs focus:outline-none"
+            style={{ borderColor: LINE, backgroundColor: CANVAS, color: INK }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="text-[11px] uppercase font-semibold cursor-pointer whitespace-nowrap"
+              style={{ color: META }}
+            >
+              Clear
+            </button>
+          )}
+          {exportMenu}
+        </div>
       </div>
 
-      {/* 2. ORDERS MANAGEMENT TABLE */}
-      <div className="bg-surface border border-border rounded-card overflow-hidden shadow-2xs">
-        <div className="px-6 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-bold uppercase tracking-wider text-primary">
-              Consignment Registry ({filteredOrders.length} Loaded)
-            </span>
-            {selectedStatus !== 'All' && (
-              <span className="text-muted">
-                · Status: <strong className="text-primary">{selectedStatus}</strong>
-              </span>
-            )}
-          </div>
-          <span className="text-xs font-medium text-muted">
-            1-Click Status Advancement & Automatic Inventory Restoration
-          </span>
-        </div>
-
+      {/* 2. Fulfillment ledger */}
+      <div className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
         {filteredOrders.length === 0 ? (
-          <div className="py-20 text-center text-muted">
-            <p className="text-sm font-semibold">No consignments match this filter.</p>
-            <p className="text-xs text-muted mt-1">Try clearing your search query or selecting 'All Orders'.</p>
+          <div className="py-16 text-center">
+            <p className="text-xs font-semibold" style={{ color: INK }}>No orders match this filter.</p>
+            <p className="text-xs mt-1" style={{ color: META }}>Clear the search or select All.</p>
           </div>
         ) : (
           <>
-            {/* Mobile Card List (< md) */}
-            <div className="md:hidden divide-y divide-border">
+            {/* Desktop ledger (>= md) */}
+            <div className="hidden md:block">
+              <table className="w-full text-left text-xs border-collapse table-fixed">
+                <thead>
+                  <tr className="sticky top-0 z-10" style={{ backgroundColor: PANEL }}>
+                    {['Order', 'Date', 'Customer', 'Payment', 'Total', 'Status', 'Advance', ''].map((h, i) => (
+                      <th
+                        key={i}
+                        className={`h-12 px-2 text-[10px] uppercase tracking-wider font-bold border-b ${i === 6 ? '' : 'text-left'} ${i === 7 ? 'text-right' : ''}`}
+                        style={{ color: META, borderColor: LINE, width: [12,12,20,10,12,14,14,6][i] + '%' }}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredOrders.map(order => {
+                    const isRefunded = order.status === 'refunded';
+                    const nextAction = NEXT_MAP[order.status];
+                    const isExpanded = expandedId === order.id;
+                    const formattedDate = new Date(order.created_at).toLocaleDateString('en-US', {
+                      month: 'short', day: 'numeric', year: 'numeric'
+                    });
+                    const units = order.items?.reduce((acc, it) => acc + (it.quantity || 0), 0) || 0;
+
+                    return (
+                      <React.Fragment key={order.id}>
+                        <tr
+                          onClick={() => setExpandedId(isExpanded ? null : order.id)}
+                          className="cursor-pointer transition-colors"
+                          style={{ backgroundColor: isExpanded ? PANEL : 'transparent' }}
+                          onMouseEnter={e => { if (!isExpanded) e.currentTarget.style.backgroundColor = 'rgba(235, 232, 225, 0.6)'; }}
+                          onMouseLeave={e => { if (!isExpanded) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                        >
+                          <td className="h-12 px-2 border-b overflow-hidden" style={{ borderColor: LINE }}>
+                            <span className="block font-semibold tabular-nums truncate" style={{ color: INK }}>
+                              {order.id.slice(0, 8)}
+                            </span>
+                            <span className="block text-[10px] tabular-nums mt-0.5" style={{ color: META }}>
+                              {units} units
+                            </span>
+                          </td>
+                          <td className="h-12 px-2 border-b tabular-nums" style={{ borderColor: LINE, color: META }}>
+                            {formattedDate}
+                          </td>
+                          <td className="h-12 px-2 border-b overflow-hidden" style={{ borderColor: LINE }}>
+                            <span className="block font-semibold truncate" style={{ color: INK }}>{order.customer_name}</span>
+                            <span className="block text-[10px] truncate" style={{ color: META }}>{order.customer_email}</span>
+                          </td>
+                          <td className="h-12 px-2 border-b">
+                            <span className="inline-flex items-center justify-center text-[10px] uppercase font-bold border px-1 py-0.5 w-[52px]" style={{ borderColor: LINE, color: INK }}>
+                              {order.payment_method}
+                            </span>
+                          </td>
+                          <td className="h-12 px-2 border-b font-bold tabular-nums" style={{ borderColor: LINE, color: INK }}>
+                            {formatCurrency(order.total_amount)}
+                          </td>
+                          <td className="h-12 px-2 border-b" style={{ borderColor: LINE }}>
+                            <StatusDot status={order.status} />
+                          </td>
+                          <td className="h-12 px-2 border-b" style={{ borderColor: LINE }} onClick={(e) => e.stopPropagation()}>
+                            {!isRefunded && nextAction ? (
+                              <button
+                                type="button"
+                                onClick={() => updateOrderStatus(order.id, nextAction.next)}
+                                className="h-7 px-2.5 text-[10px] font-bold uppercase tracking-wider border cursor-pointer whitespace-nowrap transition-colors hover:opacity-75"
+                                style={{ borderColor: INK, color: INK, backgroundColor: CANVAS }}
+                              >
+                                {nextAction.label}
+                              </button>
+                            ) : (
+                              <span className="text-[10px] uppercase font-semibold" style={{ color: META }}>
+                                {isRefunded ? 'Closed' : 'Complete'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="h-12 px-2 border-b text-right" style={{ borderColor: LINE }}>
+                            <span className="text-[10px] uppercase font-semibold" style={{ color: META }}>
+                              {isExpanded ? 'Hide' : 'Details'}
+                            </span>
+                          </td>
+                        </tr>
+
+                        {/* Expanded detail row: line items, address, manual overrides */}
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={8} className="border-b px-2 py-4" style={{ borderColor: LINE, backgroundColor: PANEL }}>
+                              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] gap-6">
+                                <div>
+                                  <span className="block text-[10px] uppercase tracking-wider font-bold mb-2" style={{ color: META }}>
+                                    Line items
+                                  </span>
+                                  <table className="w-full text-[11px] border-collapse">
+                                    <tbody>
+                                      {(order.items || []).map((it, idx) => (
+                                        <tr key={idx} className="border-b last:border-b-0" style={{ borderColor: LINE }}>
+                                          <td className="py-1.5 pr-3 font-semibold" style={{ color: INK }}>
+                                            {it.product_name || 'Garment'}
+                                            <span className="font-normal ml-1.5" style={{ color: META }}>
+                                              {it.size && `· ${it.size}`} {it.color_name && `· ${it.color_name}`}
+                                            </span>
+                                          </td>
+                                          <td className="py-1.5 px-2 tabular-nums whitespace-nowrap" style={{ color: META }}>
+                                            x{it.quantity}
+                                          </td>
+                                          <td className="py-1.5 px-2 tabular-nums whitespace-nowrap" style={{ color: META }}>
+                                            {formatCurrency(it.unit_price)}
+                                          </td>
+                                          <td className="py-1.5 pl-2 text-right font-semibold tabular-nums" style={{ color: INK }}>
+                                            {formatCurrency(Number(it.unit_price || 0) * (it.quantity || 0))}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                      {!order.items?.length && (
+                                        <tr>
+                                          <td className="py-1.5" style={{ color: META }}>No item snapshot stored on this order.</td>
+                                        </tr>
+                                      )}
+                                    </tbody>
+                                  </table>
+                                </div>
+                                <div>
+                                  <span className="block text-[10px] uppercase tracking-wider font-bold mb-2" style={{ color: META }}>
+                                    Ship to
+                                  </span>
+                                  <p className="text-[11px] leading-relaxed max-w-[260px]" style={{ color: INK }}>
+                                    {order.shipping_address || 'Address on file'}
+                                  </p>
+                                  <p className="text-[10px] mt-2 uppercase tracking-wider font-semibold" style={{ color: META }}>
+                                    {order.payment_status === 'refunded' ? 'Payment refunded' : `Paid via ${order.payment_method}`}
+                                  </p>
+                                </div>
+                                <div className="flex flex-col items-stretch lg:items-end gap-2">
+                                  <label className="flex items-center gap-2 text-[10px] uppercase tracking-wider font-bold" style={{ color: META }}>
+                                    Manual stage
+                                    <select
+                                      value={order.status}
+                                      onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+                                      disabled={isRefunded}
+                                      className="h-7 px-2 border text-[11px] font-medium cursor-pointer focus:outline-none disabled:opacity-50"
+                                      style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                                    >
+                                      {Object.keys(STATUS_META).map(s => (
+                                        <option key={s} value={s}>{STATUS_META[s].label}</option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenTrackingModal(order)}
+                                    className="h-7 px-3 text-[10px] font-bold uppercase tracking-wider border cursor-pointer transition-opacity hover:opacity-75"
+                                    style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                                  >
+                                    Open Tracking
+                                  </button>
+                                  {!isRefunded && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRefund(order)}
+                                      className="h-7 px-3 text-[10px] font-bold uppercase tracking-wider border cursor-pointer transition-opacity hover:opacity-75"
+                                      style={{ borderColor: TERRA, color: TERRA, backgroundColor: CANVAS }}
+                                    >
+                                      Refund &amp; Restock
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile card list (< md) */}
+            <div className="md:hidden divide-y" style={{ borderColor: LINE }}>
               {filteredOrders.map(order => {
                 const isRefunded = order.status === 'refunded';
+                const nextAction = NEXT_MAP[order.status];
                 const formattedDate = new Date(order.created_at).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric'
+                  month: 'short', day: 'numeric', year: 'numeric'
                 });
-                const nextMap = {
-                  pending: { next: 'processing', label: 'Pack Atelier →' },
-                  processing: { next: 'shipped', label: 'Dispatch Hub →' },
-                  shipped: { next: 'out_for_delivery', label: 'Out for Delivery →' },
-                  out_for_delivery: { next: 'delivered', label: 'Deliver ✓' }
-                };
-                const nextAction = nextMap[order.status];
-
                 return (
-                  <div
-                    key={order.id}
-                    onClick={() => onOpenTrackingModal(order)}
-                    className="p-4 space-y-3 text-xs hover:bg-canvas/50 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between gap-2">
+                  <div key={order.id} className="p-4 text-xs space-y-2.5">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <span className="font-bold text-primary">
-                          {order.id}
-                        </span>
-                        <div className="text-muted mt-0.5 truncate">
+                        <span className="font-semibold tabular-nums" style={{ color: INK }}>{order.id.slice(0, 8)}</span>
+                        <div className="mt-0.5 truncate" style={{ color: META }}>
                           {order.customer_name} · {formattedDate}
                         </div>
                       </div>
-                      <span className="font-bold text-primary tabular-nums shrink-0">
+                      <span className="font-bold tabular-nums shrink-0" style={{ color: INK }}>
                         {formatCurrency(order.total_amount)}
                       </span>
                     </div>
-
-                    <div
-                      className="flex flex-wrap items-center justify-between gap-2 pt-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <select
-                        value={order.status}
-                        onChange={(e) => updateOrderStatus(order.id, e.target.value)}
-                        disabled={isRefunded}
-                        className={`text-xs px-2.5 py-1.5 rounded-tight border focus:outline-none cursor-pointer font-medium ${
-                          isRefunded
-                            ? 'bg-danger-light text-danger border-danger/30'
-                            : order.status === 'delivered'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                            : order.status === 'out_for_delivery'
-                            ? 'bg-amber-50 text-amber-800 border-amber-300'
-                            : 'bg-canvas text-primary border-border'
-                        }`}
-                      >
-                        <option value="pending" className="bg-canvas text-primary">Pending</option>
-                        <option value="processing" className="bg-canvas text-primary">Atelier Packed</option>
-                        <option value="shipped" className="bg-canvas text-primary">In Transit</option>
-                        <option value="out_for_delivery" className="bg-canvas text-primary">Out for Delivery</option>
-                        <option value="delivered" className="bg-canvas text-primary">Delivered</option>
-                        <option value="refunded" className="bg-canvas text-primary">Refunded</option>
-                      </select>
-
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <StatusDot status={order.status} />
                       <div className="flex items-center gap-2">
                         {!isRefunded && nextAction && (
                           <button
                             type="button"
                             onClick={() => updateOrderStatus(order.id, nextAction.next)}
-                            className="px-2.5 py-1.5 bg-primary text-canvas rounded-tight text-xs font-semibold cursor-pointer"
+                            className="h-7 px-2.5 text-[10px] font-bold uppercase tracking-wider border cursor-pointer"
+                            style={{ borderColor: INK, color: INK }}
                           >
                             {nextAction.label}
                           </button>
                         )}
-                        {!isRefunded && (
-                          <button
-                            type="button"
-                            onClick={() => refundOrder(order.id)}
-                            className="px-2.5 py-1.5 bg-danger-light text-danger border border-danger/30 rounded-tight text-xs font-semibold cursor-pointer"
-                          >
-                            Refund
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenTrackingModal(order)}
+                          className="h-7 px-2.5 text-[10px] font-semibold uppercase tracking-wider cursor-pointer"
+                          style={{ color: META }}
+                        >
+                          Details
+                        </button>
                       </div>
                     </div>
                   </div>
                 );
               })}
             </div>
-
-            {/* Desktop Registry Table (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs text-primary border-collapse min-w-[900px]">
-              <thead>
-                <tr className="bg-canvas border-b border-border uppercase text-muted tracking-wider text-xs font-bold">
-                  <th className="py-3 px-5 font-bold">Consignment ID</th>
-                  <th className="py-3 px-4 font-bold">Date</th>
-                  <th className="py-3 px-4 font-bold">Recipient</th>
-                  <th className="py-3 px-4 font-bold">Payment</th>
-                  <th className="py-3 px-4 font-bold">Total</th>
-                  <th className="py-3 px-5 font-bold">Logistics Pipeline</th>
-                  <th className="py-3 px-5 font-bold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border tabular-nums">
-                {filteredOrders.map(order => {
-                  const isRefunded = order.status === 'refunded';
-                  const formattedDate = new Date(order.created_at).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric'
-                  });
-
-                  const nextMap = {
-                    pending: { next: 'processing', label: 'Pack Atelier →' },
-                    processing: { next: 'shipped', label: 'Dispatch Hub →' },
-                    shipped: { next: 'out_for_delivery', label: 'Out for Delivery →' },
-                    out_for_delivery: { next: 'delivered', label: 'Deliver ✓' }
-                  };
-
-                  const nextAction = nextMap[order.status];
-
-                  return (
-                    <tr
-                      key={order.id}
-                      onClick={() => onOpenTrackingModal(order)}
-                      className="hover:bg-canvas/60 transition-colors cursor-pointer"
-                      title="Click row to inspect tracking"
-                    >
-                      {/* Order ID */}
-                      <td className="py-3.5 px-5 text-primary">
-                        <span className="font-bold text-primary">
-                          {order.id}
-                        </span>
-                        <div className="text-xs text-muted font-sans mt-0.5 truncate max-w-[200px]">
-                          {order.items?.length || 0} item(s) · {order.items?.[0]?.product_name}
-                        </div>
-                      </td>
-
-                      {/* Date */}
-                      <td className="py-3.5 px-4 text-muted whitespace-nowrap text-xs font-medium">
-                        {formattedDate}
-                      </td>
-
-                      {/* Recipient */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-primary">{order.customer_name}</div>
-                        <div className="text-xs text-muted truncate max-w-[180px] font-medium">{order.customer_email}</div>
-                      </td>
-
-                      {/* Payment */}
-                      <td className="py-3.5 px-4">
-                        <div className="inline-flex flex-col items-center gap-1 w-16">
-                          <span className="w-full text-center uppercase text-[11px] font-bold px-2 py-0.5 bg-canvas border border-border rounded-tight text-primary">
-                            {order.payment_method}
-                          </span>
-                          <span
-                            className={`text-xs capitalize font-semibold ${
-                              order.payment_status === 'refunded' ? 'text-danger' : 'text-muted'
-                            }`}
-                          >
-                            {order.payment_status}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Total */}
-                      <td className="py-3.5 px-4 font-bold text-primary text-xs tabular-nums">
-                        {formatCurrency(order.total_amount)}
-                      </td>
-
-                      {/* Fulfillment Stage Controls */}
-                      <td className="py-3.5 px-5" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-2">
-                          <select
-                            value={order.status}
-                            onChange={(e) => updateOrderStatus(order.id, e.target.value)}
-                            disabled={isRefunded}
-                            className={`text-xs px-2.5 py-1 rounded-tight border focus:outline-none cursor-pointer font-medium transition-colors ${
-                              isRefunded
-                                ? 'bg-danger-light text-danger border-danger/30'
-                                : order.status === 'delivered'
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                                : order.status === 'out_for_delivery'
-                                ? 'bg-amber-50 text-amber-800 border-amber-300'
-                                : 'bg-canvas text-primary border-border'
-                            }`}
-                          >
-                            <option value="pending">Pending</option>
-                            <option value="processing">Atelier Packed</option>
-                            <option value="shipped">In Transit</option>
-                            <option value="out_for_delivery">Out for Delivery</option>
-                            <option value="delivered">Delivered</option>
-                            <option value="refunded">Refunded</option>
-                          </select>
-
-                          {/* 1-Click Fast Stage Advance Button */}
-                          {!isRefunded && nextAction && (
-                            <button
-                              type="button"
-                              onClick={() => updateOrderStatus(order.id, nextAction.next)}
-                              className="px-2.5 py-1 bg-primary text-canvas text-xs font-bold uppercase tracking-wider rounded-tight hover:opacity-90 active:scale-95 transition-all shadow-2xs whitespace-nowrap cursor-pointer"
-                              title={`Advance status to ${nextAction.next}`}
-                            >
-                              {nextAction.label}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-3.5 px-5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-2">
-                          {/* Instant Refund with Stock Auto-Restoration */}
-                          {!isRefunded ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (window.confirm(`Issue full refund for ${order.id} (${formatCurrency(order.total_amount)})? This will automatically restore purchased variants to inventory stock.`)) {
-                                  refundOrder(order.id);
-                                }
-                              }}
-                              className="px-2 py-1 text-xs text-danger hover:bg-danger-light border border-transparent hover:border-danger/30 rounded-tight transition-colors font-semibold cursor-pointer"
-                              title="Cancel consignment and restore inventory counts"
-                            >
-                              Refund
-                            </button>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger bg-danger-light px-2.5 py-1 rounded-tight border border-danger/30">
-                              <ArrowCounterClockwise size={13} weight="bold" />
-                              <span>Restored</span>
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
           </>
         )}
       </div>
+
+      <p className="text-[11px]" style={{ color: META }}>
+        {filteredOrders.length} of {orders.length} orders shown. Refunding an order restores its variants to inventory.
+      </p>
     </div>
   );
 }
