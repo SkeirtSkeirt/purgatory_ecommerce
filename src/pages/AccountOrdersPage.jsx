@@ -11,7 +11,10 @@ import ConsignmentTrackingModal from '../components/ConsignmentTrackingModal';
 
 export default function AccountOrdersPage() {
   const { userOrders, currentUser, setIsAccountDrawerOpen } = useStore();
-  const [selectedTrackingOrder, setSelectedTrackingOrder] = useState(null);
+  // Store only the id and derive the live order each render, so admin status changes
+  // propagate into the open modal instead of showing a frozen click-time snapshot.
+  const [selectedTrackingOrderId, setSelectedTrackingOrderId] = useState(null);
+  const selectedTrackingOrder = userOrders.find(o => o.id === selectedTrackingOrderId) || null;
 
   const statusColors = {
     pending: 'bg-surface text-primary border-border',
@@ -173,7 +176,7 @@ export default function AccountOrdersPage() {
                       {order.status !== 'refunded' && (
                         <button
                           type="button"
-                          onClick={() => setSelectedTrackingOrder(order)}
+                          onClick={() => setSelectedTrackingOrderId(order.id)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-canvas rounded-input text-xs font-semibold uppercase tracking-wider hover:opacity-90 transition-opacity min-h-[36px] cursor-pointer"
                         >
                           <Truck size={14} weight="bold" />
@@ -200,8 +203,8 @@ export default function AccountOrdersPage() {
       {/* Live Consignment Tracking Modal (Shopee / SHEIN Stepper) */}
       <ConsignmentTrackingModal
         order={selectedTrackingOrder}
-        isOpen={Boolean(selectedTrackingOrder)}
-        onClose={() => setSelectedTrackingOrder(null)}
+        isOpen={Boolean(selectedTrackingOrderId)}
+        onClose={() => setSelectedTrackingOrderId(null)}
       />
     </div>
   );
