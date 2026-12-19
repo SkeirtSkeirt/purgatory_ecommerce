@@ -23,6 +23,8 @@ export default function AdminInventoryTab({
   updateVariantStock,
   lowStockVariants,
   addNewProduct,
+  updateProduct,
+  deleteProduct,
   addProductSignal = 0
 }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -30,13 +32,9 @@ export default function AdminInventoryTab({
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'low' | 'out_of_stock'
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const fileInputRef = useRef(null);
-  const [imageUrl, setImageUrl] = useState('');
-
-  // The context bar "+ Add Product" button bumps this signal
-  useEffect(() => {
-    if (addProductSignal > 0) setIsAddModalOpen(true);
-  }, [addProductSignal]);
 
   const [newProduct, setNewProduct] = useState({
     name: '',
@@ -46,6 +44,39 @@ export default function AdminInventoryTab({
     images: ['/brand/purgatory-logo-raw.png'],
     initialStock: 15
   });
+
+  const resetForm = () => setNewProduct({
+    name: '',
+    category: 'Tops',
+    price: '',
+    description: '',
+    images: ['/brand/purgatory-logo-raw.png'],
+    initialStock: 15
+  });
+
+  const openAdd = () => {
+    resetForm();
+    setEditingId(null);
+    setIsAddModalOpen(true);
+  };
+
+  const openEdit = (product) => {
+    setNewProduct({
+      name: product.name || '',
+      category: product.category || 'Tops',
+      price: String(product.price ?? ''),
+      description: product.description || '',
+      images: Array.isArray(product.images) && product.images.length ? [...product.images] : ['/brand/purgatory-logo-raw.png'],
+      initialStock: 15
+    });
+    setEditingId(product.id);
+    setIsAddModalOpen(true);
+  };
+
+  // The context bar "+ Add Product" button bumps this signal
+  useEffect(() => {
+    if (addProductSignal > 0) openAdd();
+  }, [addProductSignal]);
 
   const filteredProducts = useMemo(() => {
     return products.filter(p => {
@@ -98,48 +129,62 @@ export default function AdminInventoryTab({
     return map;
   };
 
-  const handleCreateProduct = (e) => {
+  const handleSubmitProduct = (e) => {
     e.preventDefault();
     if (!newProduct.name.trim() || !newProduct.price) return;
 
-    const productId = `prod-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
     const slug = newProduct.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    const stockPerVariant = parseInt(newProduct.initialStock, 10) || 12;
-    const sizes = ['XS', 'S', 'M', 'L', 'XL'];
-    const variants = sizes.map((size, idx) => ({
-      id: `${productId}-var-${idx}`,
-      product_id: productId,
-      size,
-      color_name: 'Default',
-      color_hex: '#1C1C1B',
-      stock_count: stockPerVariant
-    }));
+    const price = parseFloat(newProduct.price);
 
-    addNewProduct({
-      id: productId,
-      slug,
-      name: newProduct.name.trim(),
-      category: newProduct.category,
-      price: parseFloat(newProduct.price),
-      compare_at_price: null,
-      original_base_price: parseFloat(newProduct.price),
-      on_sale: false,
-      discount_percent: 0,
-      description: newProduct.description.trim() || 'Custom fabrication.',
-      images: newProduct.images,
-      variants
-    });
+    if (editingId) {
+      // Edit: only touch details; keep existing variants/stock and any active sale fields
+      updateProduct(editingId, {
+        name: newProduct.name.trim(),
+        slug,
+        category: newProduct.category,
+        price,
+        description: newProduct.description.trim() || 'Custom fabrication.',
+        images: newProduct.images
+      });
+    } else {
+      const productId = `prod-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
+      const stockPerVariant = parseInt(newProduct.initialStock, 10) || 12;
+      const sizes = ['XS', 'S', 'M', 'L', 'XL'];
+      const variants = sizes.map((size, idx) => ({
+        id: `${productId}-var-${idx}`,
+        product_id: productId,
+        size,
+        color_name: 'Default',
+        color_hex: '#1C1C1B',
+        stock_count: stockPerVariant
+      }));
+
+      addNewProduct({
+        id: productId,
+        slug,
+        name: newProduct.name.trim(),
+        category: newProduct.category,
+        price,
+        compare_at_price: null,
+        original_base_price: price,
+        on_sale: false,
+        discount_percent: 0,
+        description: newProduct.description.trim() || 'Custom fabrication.',
+        images: newProduct.images,
+        variants
+      });
+    }
 
     setIsAddModalOpen(false);
-    setImageUrl('');
-    setNewProduct({
-      name: '',
-      category: 'Tops',
-      price: '',
-      description: '',
-      images: ['/brand/purgatory-logo-raw.png'],
-      initialStock: 15
-    });
+    setEditingId(null);
+    resetForm();
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    deleteProduct(deleteTarget.id);
+    if (expandedId === deleteTarget.id) setExpandedId(null);
+    setDeleteTarget(null);
   };
 
   const handleFileUpload = (e) => {
@@ -158,23 +203,6 @@ export default function AdminInventoryTab({
       ...prev,
       images: [blobUrl, ...prev.images.filter(img => img !== '/brand/purgatory-logo-raw.png')]
     }));
-    setImageUrl('');
-  };
-
-  const handleAddImageUrl = () => {
-    const url = imageUrl.trim();
-    if (!url) return;
-    try {
-      new URL(url);
-    } catch {
-      alert('Enter a valid image URL.');
-      return;
-    }
-    setNewProduct(prev => ({
-      ...prev,
-      images: [url, ...prev.images.filter(img => img !== '/brand/purgatory-logo-raw.png')]
-    }));
-    setImageUrl('');
   };
 
   const handleRemoveImage = (indexToRemove) => {
@@ -252,7 +280,7 @@ export default function AdminInventoryTab({
         />
         <button
           type="button"
-          onClick={() => setIsAddModalOpen(true)}
+          onClick={openAdd}
           className="h-7 px-3 text-[11px] font-bold uppercase tracking-wider cursor-pointer ml-auto whitespace-nowrap"
           style={{ backgroundColor: INK, color: CANVAS }}
         >
@@ -279,6 +307,9 @@ export default function AdminInventoryTab({
               ))}
               <th className="h-12 px-4 text-[10px] uppercase tracking-wider font-bold text-right border-b whitespace-nowrap" style={{ color: META, borderColor: LINE }}>
                 Total
+              </th>
+              <th className="h-12 px-3 text-[10px] uppercase tracking-wider font-bold text-right border-b whitespace-nowrap" style={{ color: META, borderColor: LINE }}>
+                Actions
               </th>
             </tr>
           </thead>
@@ -337,12 +368,30 @@ export default function AdminInventoryTab({
                         {isExpanded ? 'hide editor' : 'adjust'}
                       </span>
                     </td>
+                    <td className="py-2 px-3 border-b text-right whitespace-nowrap" style={{ borderColor: LINE }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(product)}
+                        className="text-[10px] font-bold uppercase tracking-wider cursor-pointer mr-3 hover:opacity-70"
+                        style={{ color: INK }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(product)}
+                        className="text-[10px] font-bold uppercase tracking-wider cursor-pointer hover:opacity-70"
+                        style={{ color: TERRA }}
+                      >
+                        Delete
+                      </button>
+                    </td>
                   </tr>
 
                   {/* Inline per-variant stock editor (no modal) */}
                   {isExpanded && (
                     <tr>
-                      <td colSpan={sizeColumns.length + 2} className="border-b px-4 py-4" style={{ borderColor: LINE, backgroundColor: PANEL }} onClick={(e) => e.stopPropagation()}>
+                      <td colSpan={sizeColumns.length + 3} className="border-b px-4 py-4" style={{ borderColor: LINE, backgroundColor: PANEL }} onClick={(e) => e.stopPropagation()}>
                         <span className="block text-[10px] uppercase tracking-wider font-bold mb-3" style={{ color: META }}>
                           Stock editor — {product.name}
                         </span>
@@ -403,7 +452,7 @@ export default function AdminInventoryTab({
             })}
             {filteredProducts.length === 0 && (
               <tr>
-                <td colSpan={sizeColumns.length + 2} className="py-16 text-center text-xs" style={{ color: META }}>
+                <td colSpan={sizeColumns.length + 3} className="py-16 text-center text-xs" style={{ color: META }}>
                   No garments match this filter.
                 </td>
               </tr>
@@ -426,7 +475,7 @@ export default function AdminInventoryTab({
           >
             <div className="flex items-center justify-between px-5 h-12 border-b" style={{ borderColor: LINE, backgroundColor: PANEL }}>
               <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: INK }}>
-                Add New Garment
+                {editingId ? 'Edit Garment' : 'Add New Garment'}
               </h3>
               <button
                 type="button"
@@ -438,7 +487,7 @@ export default function AdminInventoryTab({
               </button>
             </div>
 
-            <form onSubmit={handleCreateProduct} className="p-5 space-y-4">
+            <form onSubmit={handleSubmitProduct} className="p-5 space-y-4">
               <div>
                 <label className={labelCls} style={{ color: META }}>Garment name</label>
                 <input
@@ -494,26 +543,6 @@ export default function AdminInventoryTab({
                   >
                     Upload from device
                   </button>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Or paste image URL"
-                      value={imageUrl}
-                      onChange={(e) => setImageUrl(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddImageUrl(); } }}
-                      className="flex-1 h-9 px-3 border text-xs focus:outline-none"
-                      style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddImageUrl}
-                      disabled={!imageUrl.trim()}
-                      className="h-9 px-4 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                      style={{ backgroundColor: INK, color: CANVAS }}
-                    >
-                      Add
-                    </button>
-                  </div>
                   <p className="text-[11px]" style={{ color: META }}>
                     PNG, JPG or WEBP, up to 5 MB. First image is the catalogue photo.
                   </p>
@@ -551,18 +580,20 @@ export default function AdminInventoryTab({
                 </div>
               </div>
 
-              <div>
-                <label className={labelCls} style={{ color: META }}>Initial stock per size (XS, S, M, L, XL)</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="500"
-                  value={newProduct.initialStock}
-                  onChange={(e) => setNewProduct(prev => ({ ...prev, initialStock: e.target.value }))}
-                  className="w-full h-9 px-3 border text-xs font-bold tabular-nums focus:outline-none"
-                  style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
-                />
-              </div>
+              {!editingId && (
+                <div>
+                  <label className={labelCls} style={{ color: META }}>Initial stock per size (XS, S, M, L, XL)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="500"
+                    value={newProduct.initialStock}
+                    onChange={(e) => setNewProduct(prev => ({ ...prev, initialStock: e.target.value }))}
+                    className="w-full h-9 px-3 border text-xs font-bold tabular-nums focus:outline-none"
+                    style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+                  />
+                </div>
+              )}
 
               <div>
                 <label className={labelCls} style={{ color: META }}>Description</label>
@@ -590,10 +621,67 @@ export default function AdminInventoryTab({
                   className="h-9 px-5 text-xs font-bold uppercase tracking-wider cursor-pointer transition-opacity hover:opacity-85"
                   style={{ backgroundColor: INK, color: CANVAS }}
                 >
-                  Publish Garment
+                  {editingId ? 'Save Changes' : 'Publish Garment'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Delete confirmation dialog */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0"
+            style={{ backgroundColor: 'rgba(26, 25, 24, 0.55)' }}
+            onClick={() => setDeleteTarget(null)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="relative w-full max-w-sm border"
+            style={{ borderColor: LINE, backgroundColor: CANVAS }}
+          >
+            <div className="flex items-center justify-between px-5 h-12 border-b" style={{ borderColor: LINE, backgroundColor: PANEL }}>
+              <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: TERRA }}>
+                Delete Garment
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="text-[11px] uppercase font-semibold cursor-pointer"
+                style={{ color: META }}
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <p className="text-xs leading-relaxed" style={{ color: INK }}>
+                Remove <span className="font-bold">{deleteTarget.name}</span> from the catalogue? This deletes the product and all of its size variants.
+              </p>
+              <p className="text-[11px] leading-relaxed" style={{ color: META }}>
+                Existing orders keep their line-item snapshot and are unaffected. This action cannot be undone.
+              </p>
+            </div>
+            <div className="px-5 py-4 border-t flex items-center justify-end gap-2" style={{ borderColor: LINE }}>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="h-9 px-4 text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                style={{ color: META }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="h-9 px-5 text-xs font-bold uppercase tracking-wider cursor-pointer transition-opacity hover:opacity-85"
+                style={{ backgroundColor: TERRA, color: CANVAS }}
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1255,6 +1255,46 @@ export const StoreProvider = ({ children }) => {
     }
   };
 
+  // Admin Product Detail Edit (name/slug/category/price/description/images). Variants & stock untouched.
+  const updateProduct = async (productId, patch) => {
+    appCache.invalidateTag('products');
+    appCache.invalidateTag('pricing');
+    setProducts(prev => {
+      const next = prev.map(p => (p.id === productId ? { ...p, ...patch } : p));
+      localStorage.setItem('purgatory_products', JSON.stringify(next));
+      broadcastSync('products', next);
+      return next;
+    });
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { variants, ...cols } = patch;
+        await supabase.from('products').update(cols).eq('id', productId);
+      } catch (err) {
+        console.error('Supabase update product error:', err);
+      }
+    }
+  };
+
+  // Admin Product Delete (removes variants then the product row; order line items are snapshots so unaffected)
+  const deleteProduct = async (productId) => {
+    appCache.invalidateTag('products');
+    appCache.invalidateTag('pricing');
+    setProducts(prev => {
+      const next = prev.filter(p => p.id !== productId);
+      localStorage.setItem('purgatory_products', JSON.stringify(next));
+      broadcastSync('products', next);
+      return next;
+    });
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('product_variants').delete().eq('product_id', productId);
+        await supabase.from('products').delete().eq('id', productId);
+      } catch (err) {
+        console.error('Supabase delete product error:', err);
+      }
+    }
+  };
+
   // Low stock variants list (stock_count <= 5)
   const lowStockVariants = useMemo(() => {
     const list = [];
@@ -1432,6 +1472,8 @@ export const StoreProvider = ({ children }) => {
         refundOrder,
         updateOrderStatus,
         addNewProduct,
+        updateProduct,
+        deleteProduct,
         updateVariantStock,
         updateProductSale,
         lowStockVariants,

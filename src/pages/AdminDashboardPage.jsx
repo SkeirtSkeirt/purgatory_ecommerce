@@ -33,6 +33,8 @@ export default function AdminDashboardPage() {
     updateOrderStatus,
     updateVariantStock,
     addNewProduct,
+    updateProduct,
+    deleteProduct,
     lowStockVariants,
     saleConfig,
     setSaleConfig,
@@ -374,6 +376,8 @@ export default function AdminDashboardPage() {
             updateVariantStock={updateVariantStock}
             lowStockVariants={lowStockVariants}
             addNewProduct={addNewProduct}
+            updateProduct={updateProduct}
+            deleteProduct={deleteProduct}
           />
         )}
 
