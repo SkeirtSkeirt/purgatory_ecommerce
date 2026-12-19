@@ -37,6 +37,22 @@ export const isPasswordComplex = (password = '') => {
   return true;
 };
 
+// Credentials never belong in a plaintext browser cache. The one must-remove field
+// is the password: the registered-accounts list (purgatory_customer_accounts) used
+// to persist every customer's plaintext password, and the active profile
+// (purgatory_current_user) is sanitized defensively in case it ever carries one.
+// Non-credential profile fields (address, dob, phone) are intentionally left cached
+// so the buyer profile and checkout still hydrate after a refresh; their durable
+// source of truth stays in Supabase / order records. Stripping happens solely at the
+// setItem boundary, so the running app is unaffected.
+const PII_FIELDS_TO_STRIP = ['password'];
+const stripPII = (userObj) => {
+  if (!userObj || typeof userObj !== 'object') return userObj;
+  const clone = { ...userObj };
+  PII_FIELDS_TO_STRIP.forEach((field) => { delete clone[field]; });
+  return clone;
+};
+
 // Helper to capitalize first letter of each word
 export const toTitleCase = (str = '') =>
   str
@@ -303,12 +319,12 @@ export const StoreProvider = ({ children }) => {
   }, [orders]);
 
   useEffect(() => {
-    localStorage.setItem('purgatory_customer_accounts', JSON.stringify(accounts));
+    localStorage.setItem('purgatory_customer_accounts', JSON.stringify(accounts.map(stripPII)));
   }, [accounts]);
 
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem('purgatory_current_user', JSON.stringify(currentUser));
+      localStorage.setItem('purgatory_current_user', JSON.stringify(stripPII(currentUser)));
     } else {
       localStorage.removeItem('purgatory_current_user');
     }
