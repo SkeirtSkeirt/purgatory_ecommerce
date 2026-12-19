@@ -1,25 +1,36 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, ArrowDown, Flame, ShieldCheck,
-  Truck, CreditCard, Tag, ArrowUpRight, Package
+  Truck, CreditCard, Tag, Package, CaretLeft, CaretRight
 } from '@phosphor-icons/react';
 import { useStore } from '../context/StoreContext';
 import { brandConfig } from '../config/brand';
 import ProductCard from '../components/ProductCard';
 
+// Swap these two URLs for your real Before / After VTO test output:
+//   BEFORE_PERSON_URL — the customer's original front-facing photo
+//   AFTER_VTO_URL     — the same photo with the archival piece fitted
+const BEFORE_PERSON_URL = '/vto/landing-before.jpg';
+const AFTER_VTO_URL = '/vto/landing-after.jpg';
+
 export default function LandingPage() {
   const { products, saleConfig } = useStore();
   const [activeTab, setActiveTab] = useState('All');
 
-  // Interactive VTO Showcase state
-  const [vtoIndex, setVtoIndex] = useState(0);
-  const [vtoMode, setVtoMode] = useState('preview'); // 'base' | 'preview'
-  const vtoGarments = [
-    { id: '01', label: 'Falling Flames Heavy Hoodie', base: '/products/img1-front.png', preview: '/products/img1-back.png' },
-    { id: '02', label: '240GSM Boxy Tee',              base: '/products/img2-front.png', preview: '/products/img2-back.png' },
-    { id: '03', label: 'Archival Wash Longsleeve',    base: '/products/img3-front.png', preview: '/products/img3-back.png' },
-  ];
+  // Before / After comparison slider for the try-on showcase.
+  // The handle starts pinned to the RIGHT edge, so the frame opens on the original
+  // photo and dragging left wipes in the garment (comparePos = % of original shown).
+  const [comparePos, setComparePos] = useState(95);
+  const frameRef = useRef(null);
+  const draggingRef = useRef(false);
+  const setPosFromClientX = (clientX) => {
+    const el = frameRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pct = ((clientX - rect.left) / rect.width) * 100;
+    setComparePos(Math.max(0, Math.min(100, pct)));
+  };
 
   // Curated pieces for the drop preview
   const filteredFeatured = activeTab === 'All'
@@ -239,105 +250,145 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. INTERACTIVE VTO SHOWCASE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-y border-border">
-        <div className="grid grid-cols-1 lg:grid-cols-[45%_55%] gap-10 lg:gap-14 py-20 sm:py-28 items-stretch">
-          {/* Left Column (45%) — Editorial Brief + Garment Tabs + CTA */}
-          <div className="flex flex-col justify-between">
-            <div>
-              <h2 className="mt-4 text-3xl sm:text-4xl font-bold uppercase tracking-tight text-primary leading-[1.05] rounded-none">
-                Verify Drape &amp; Proportion Before You Buy
-              </h2>
-              <p className="mt-5 text-sm text-muted leading-relaxed max-w-md">
-                Upload a single front-facing photo — or start from one of our preset frames — and the fitting engine maps each piece&rsquo;s exact drop-shoulder and boxy proportions directly onto your body. No size charts, no guesswork, no returns.
-              </p>
+      {/* VIRTUAL TRY-ON SHOWCASE — editorial split introducing the live fitting room */}
+      <section className="border-y border-[#D6D2C9] bg-[#F5F3EE]">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-2">
+          {/* Left — editorial copy and a single primary CTA */}
+          <div className="flex flex-col justify-center gap-6 border-b border-[#D6D2C9] px-6 py-14 sm:px-10 lg:border-b-0 lg:border-r lg:px-14 lg:py-20">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.25em] text-[#6E6A63]">
+              Virtual Try-On
+            </span>
+            <h2 className="text-4xl font-bold uppercase leading-[0.98] tracking-tight text-[#1A1918] sm:text-5xl">
+              See the fit before it ships.
+            </h2>
+            <p className="max-w-md text-sm leading-relaxed text-[#6E6A63]">
+              Preview any archival piece on your own photo, straight from the product page.
+              Upload one front-facing shot and see how the cut sits on you before you order.
+            </p>
 
-              {/* Interactive Garment Tabs — stacked rows, hairline dividers, no rounded corners */}
-              <div className="mt-8 border border-border rounded-none bg-surface/30">
-                {vtoGarments.map((g, i) => {
-                  const active = i === vtoIndex;
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => setVtoIndex(i)}
-                      aria-pressed={active}
-                      className={`w-full flex items-center justify-between gap-4 px-5 py-4 text-left font-mono text-[11px] sm:text-xs uppercase tracking-wider transition-colors rounded-none border-b border-border last:border-b-0 ${
-                        active
-                          ? 'bg-primary text-canvas'
-                          : 'bg-transparent text-muted hover:bg-canvas/60 hover:text-primary'
-                      }`}
-                    >
-                      <span className="flex items-center gap-4 min-w-0">
-                        <span className={active ? 'text-canvas/60' : 'text-muted/50'}>
-                          {g.id}
-                        </span>
-                        <span className="font-semibold truncate">{g.label}</span>
-                      </span>
-                      <ArrowRight
-                        size={14}
-                        className={active ? 'text-canvas shrink-0' : 'text-muted/50 shrink-0'}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Three-step flow — plain editorial text, no numbers or boxes */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1A1918]">
+              <span>Upload a photo</span>
+              <span className="text-[#6E6A63]" aria-hidden="true">·</span>
+              <span>Pick a piece</span>
+              <span className="text-[#6E6A63]" aria-hidden="true">·</span>
+              <span>See the fit</span>
             </div>
 
-            {/* Primary CTA — full-width, sharp */}
-            <div className="mt-8">
+            <div className="flex flex-col items-start gap-3">
               <Link
                 to="/catalogue"
-                className="inline-flex w-full items-center justify-center gap-2 px-6 py-3.5 bg-primary text-canvas text-xs font-bold uppercase tracking-widest rounded-none hover:bg-primary/90 transition-colors min-h-[44px]"
+                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-none bg-[#1A1918] px-8 text-xs font-semibold uppercase tracking-widest text-[#F5F3EE] transition-opacity hover:opacity-90"
               >
-                <span>Try On In Catalogue</span>
-                <ArrowRight size={15} />
+                <span>Try It on a Piece</span>
+                <ArrowRight size={15} weight="bold" />
               </Link>
+              <span className="text-[11px] text-[#6E6A63]">
+                Works on any product page. No sign-up needed.
+              </span>
             </div>
           </div>
 
-          {/* Right Column (55%) — Editorial 3:4 Viewport */}
-          <div className="relative w-full aspect-[3/4] border border-border rounded-none overflow-hidden bg-surface">
-            <img
-              src={vtoMode === 'base' ? vtoGarments[vtoIndex].base : vtoGarments[vtoIndex].preview}
-              alt={`${vtoGarments[vtoIndex].label} — ${vtoMode === 'base' ? 'Base Frame' : 'VTO Preview'}`}
-              className="absolute inset-0 w-full h-full object-cover"
-            />
-
-            {/* Top-right sharp toggle inside the frame */}
+          {/* Right — draggable Before / After comparison of a real customer photo */}
+          <div className="flex flex-col items-center justify-center gap-5 px-6 py-14 sm:px-10 lg:px-14 lg:py-20">
             <div
-              className="absolute top-3 right-3 inline-flex rounded-none border border-border bg-canvas font-mono text-[10px] uppercase tracking-widest select-none"
-              role="group"
-              aria-label="Preview mode"
+              ref={frameRef}
+              onPointerDown={(e) => {
+                draggingRef.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setPosFromClientX(e.clientX);
+              }}
+              onPointerMove={(e) => { if (draggingRef.current) setPosFromClientX(e.clientX); }}
+              onPointerUp={() => { draggingRef.current = false; }}
+              onPointerCancel={() => { draggingRef.current = false; }}
+              className="relative aspect-[4/5] w-full max-w-sm cursor-ew-resize touch-none select-none overflow-hidden rounded-none border border-[#D6D2C9] bg-[#EBE8E1]"
             >
-              <button
-                type="button"
-                onClick={() => setVtoMode('base')}
-                aria-pressed={vtoMode === 'base'}
-                className={`px-3 py-1.5 rounded-none transition-colors ${
-                  vtoMode === 'base' ? 'bg-primary text-canvas' : 'bg-canvas text-muted hover:text-primary'
-                }`}
-              >
-                [ Base Frame ]
-              </button>
-              <span className="w-px self-stretch bg-border" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={() => setVtoMode('preview')}
-                aria-pressed={vtoMode === 'preview'}
-                className={`px-3 py-1.5 rounded-none transition-colors ${
-                  vtoMode === 'preview' ? 'bg-primary text-canvas' : 'bg-canvas text-muted hover:text-primary'
-                }`}
-              >
-                [ VTO Preview ]
-              </button>
+              {/* Base layer — the try-on result (garment), revealed on the right */}
+              {AFTER_VTO_URL && (
+                <img
+                  src={AFTER_VTO_URL}
+                  alt="Same customer photo with the archival piece fitted"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+                />
+              )}
+              {/* Top layer — the original photo, clipped to the divider position */}
+              {BEFORE_PERSON_URL && (
+                <img
+                  src={BEFORE_PERSON_URL}
+                  alt="Customer photo before the try-on"
+                  draggable={false}
+                  style={{ clipPath: `inset(0 ${100 - comparePos}% 0 0)` }}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+                />
+              )}
+
+              {/* Divider + grab handle */}
+              <div className="pointer-events-none absolute inset-y-0 z-20 w-0" style={{ left: `${comparePos}%` }}>
+                <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-[#F5F3EE]" aria-hidden="true" />
+                <button
+                  type="button"
+                  role="slider"
+                  aria-label="Drag to compare original and try-on"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(comparePos)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowLeft') { e.preventDefault(); setComparePos((p) => Math.max(0, p - 4)); }
+                    if (e.key === 'ArrowRight') { e.preventDefault(); setComparePos((p) => Math.min(100, p + 4)); }
+                  }}
+                  className="pointer-events-auto absolute top-1/2 left-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-none border border-[#D6D2C9] bg-[#F5F3EE] text-[#1A1918] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#1A1918]"
+                >
+                  <CaretLeft size={13} weight="bold" />
+                  <CaretRight size={13} weight="bold" />
+                </button>
+              </div>
+
+              {/* Faint inner framing */}
+              <div className="pointer-events-none absolute inset-0 z-10 border border-[#1A1918]/10" aria-hidden="true" />
             </div>
 
-  
+            {/* Legend */}
+            <div className="flex w-full max-w-sm items-center justify-between text-[11px] font-semibold uppercase tracking-widest">
+              <span className="text-[#1A1918]">Original</span>
+              <span className="text-[#6E6A63]">With Garment</span>
+            </div>
+
+            <p className="max-w-sm text-center text-[11px] leading-relaxed text-[#6E6A63]">
+              Drag the handle to compare. Actual preview generated from one customer photo.
+            </p>
           </div>
         </div>
       </section>
 
+      {/* 5. CLOSING CALL-TO-ACTION — editorial sign-off band above the footer */}
+      <section className="border-b border-[#D6D2C9] bg-[#EBE8E1]">
+        <div className="mx-auto flex max-w-7xl flex-col gap-10 px-6 py-20 sm:px-10 lg:flex-row lg:items-center lg:justify-between lg:px-14 lg:py-28">
+          {/* Left — eyebrow, statement, supporting line */}
+          <div className="max-w-xl">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.25em] text-[#6E6A63]">
+              Falling Flames
+            </span>
+            <h2 className="mt-4 text-3xl font-bold uppercase leading-[1.05] tracking-tight text-[#1A1918] sm:text-4xl">
+              Built to wear daily. Cut in limited runs.
+            </h2>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-[#6E6A63]">
+              Preview any piece on your own photo before checking out. Ships from Iloilo City.
+            </p>
+          </div>
+
+          {/* Right — single primary action */}
+          <div className="flex flex-col items-start lg:items-end">
+            <Link
+              to="/catalogue"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-none bg-[#1A1918] px-8 text-xs font-semibold uppercase tracking-widest text-[#F5F3EE] transition-opacity hover:opacity-90 lg:w-auto"
+            >
+              <span>Shop the Catalogue</span>
+              <ArrowRight size={15} weight="bold" />
+            </Link>
+          </div>
+        </div>
+      </section>
 
     </div>
   );

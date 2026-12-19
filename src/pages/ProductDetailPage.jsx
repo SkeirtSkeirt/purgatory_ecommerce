@@ -177,7 +177,7 @@ export default function ProductDetailPage() {
                           SALE -{discountPercent}%
                         </span>
                         {countdown && (
-                          <span className="inline-flex items-center gap-1 bg-primary text-canvas text-[10px] font-sans font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-tight tabular-nums">
+                          <span className="inline-flex items-center gap-1.5 bg-[#FAF9F7] text-[#1C1C1B] text-[10px] font-sans font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-tight border border-[#1C1C1B]/15 tabular-nums">
                             <Clock size={12} weight="bold" className="text-[#C43C30]" />
                             <span>Ends in {countdown}</span>
                           </span>

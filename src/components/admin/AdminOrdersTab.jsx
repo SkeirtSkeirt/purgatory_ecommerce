@@ -59,6 +59,7 @@ export default function AdminOrdersTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [expandedId, setExpandedId] = useState(null);
+  const [refundTarget, setRefundTarget] = useState(null);
 
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
@@ -91,10 +92,14 @@ export default function AdminOrdersTab({
   }, [orders]);
 
   const handleRefund = (order) => {
-    if (window.confirm(`Refund ${order.id} (${formatCurrency(order.total_amount)})? Purchased variants are returned to inventory.`)) {
-      refundOrder(order.id);
-      setExpandedId(null);
-    }
+    setRefundTarget(order);
+  };
+
+  const confirmRefund = () => {
+    if (!refundTarget) return;
+    refundOrder(refundTarget.id);
+    setExpandedId(null);
+    setRefundTarget(null);
   };
 
   return (
@@ -390,6 +395,80 @@ export default function AdminOrdersTab({
       <p className="text-[11px]" style={{ color: META }}>
         {filteredOrders.length} of {orders.length} orders shown. Refunding an order restores its variants to inventory.
       </p>
+
+      {/* Refund confirmation modal (replaces native window.confirm) */}
+      {refundTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(26, 25, 24, 0.55)' }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm refund"
+          onClick={() => setRefundTarget(null)}
+        >
+          <div
+            className="w-full max-w-md border"
+            style={{ borderColor: LINE, backgroundColor: CANVAS }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b" style={{ borderColor: LINE, backgroundColor: PANEL }}>
+              <span className="block text-[10px] uppercase tracking-wider font-bold" style={{ color: META }}>
+                Refund &amp; Restock
+              </span>
+              <h3 className="text-sm font-bold mt-1 tabular-nums" style={{ color: INK }}>
+                Refund {refundTarget.id}
+              </h3>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span style={{ color: META }}>Order total</span>
+                <span className="font-bold tabular-nums" style={{ color: TERRA }}>
+                  {formatCurrency(refundTarget.total_amount)}
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed" style={{ color: INK }}>
+                This marks the order as refunded and returns the purchased variants to inventory. This action cannot be undone.
+              </p>
+              {refundTarget.items?.length > 0 && (
+                <div className="border-t pt-3" style={{ borderColor: LINE }}>
+                  <span className="block text-[10px] uppercase tracking-wider font-bold mb-1.5" style={{ color: META }}>
+                    Restocking
+                  </span>
+                  <ul className="space-y-1">
+                    {refundTarget.items.map((it, idx) => (
+                      <li key={idx} className="flex items-center justify-between text-[11px]" style={{ color: INK }}>
+                        <span className="truncate pr-2">
+                          {it.product_name || 'Garment'}
+                          <span style={{ color: META }}>{it.size && ` \u00b7 ${it.size}`}{it.color_name && ` \u00b7 ${it.color_name}`}</span>
+                        </span>
+                        <span className="tabular-nums shrink-0" style={{ color: META }}>+{it.quantity}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+            <div className="px-5 py-4 border-t flex items-center justify-end gap-2" style={{ borderColor: LINE, backgroundColor: PANEL }}>
+              <button
+                type="button"
+                onClick={() => setRefundTarget(null)}
+                className="h-8 px-3 text-[10px] font-bold uppercase tracking-wider border cursor-pointer transition-opacity hover:opacity-75"
+                style={{ borderColor: LINE, color: INK, backgroundColor: CANVAS }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmRefund}
+                className="h-8 px-3 text-[10px] font-bold uppercase tracking-wider border cursor-pointer transition-opacity hover:opacity-75"
+                style={{ borderColor: TERRA, color: '#FAF9F7', backgroundColor: TERRA }}
+              >
+                Confirm Refund
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,14 +6,8 @@
  * 3. Promo / Coupon validation & calculation (10% - 90% off)
  */
 
-export const DEFAULT_PROMO_CODES = [
-  { code: 'PURGATORY10', discountPercent: 10, label: 'Welcome 10% Off' },
-  { code: 'FLAMES20', discountPercent: 20, label: 'Falling Flames 20% Off' },
-  { code: 'VIP30', discountPercent: 30, label: 'VIP Archival 30% Off' },
-  { code: 'DEADSTOCK50', discountPercent: 50, label: 'Deadstock Archive 50% Off' },
-  { code: 'FLASH70', discountPercent: 70, label: 'Special Drop 70% Off' },
-  { code: 'SAMPLE90', discountPercent: 90, label: 'Sample Clearance 90% Off' },
-];
+// No demo/sample coupons are seeded. Real vouchers are created via Admin → Promotions.
+export const DEFAULT_PROMO_CODES = [];
 
 /**
  * Format currency strictly in Philippine Peso (PHP)

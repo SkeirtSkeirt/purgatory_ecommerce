@@ -91,7 +91,7 @@ export default function ProductCard({ product }) {
               SALE -{discountPercent}%
             </div>
             {countdown && (
-              <div className="absolute top-2.5 right-2.5 z-10 bg-[#0C0C0B]/90 backdrop-blur-sm text-[#FAF9F7] text-[10px] font-sans font-semibold tracking-wider px-2 py-0.5 rounded-tight border border-white/10 shadow-sm inline-flex items-center gap-1 tabular-nums">
+              <div className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-tight bg-[#FAF9F7] px-2 py-1 text-[10px] font-sans font-semibold tracking-wider text-[#1C1C1B] tabular-nums border border-[#1C1C1B]/15 pointer-events-none">
                 <Clock size={11} weight="bold" className="text-[#C43C30]" />
                 <span>{countdown}</span>
               </div>
@@ -99,10 +99,10 @@ export default function ProductCard({ product }) {
           </>
         )}
 
-        {/* Out of Stock diagonal ribbon */}
+        {/* Out of Stock diagonal ribbon — same size as the Sale ribbon (label shortened to fit the w-32 band without clipping) */}
         {isFullySoldOut && (
-          <div className="absolute top-6 -left-7 z-10 w-40 -rotate-45 bg-[#1C1C1B] text-[#FAF9F7] text-[10px] font-sans font-bold uppercase tracking-wide text-center py-1 whitespace-nowrap shadow-sm pointer-events-none">
-            Out of Stock
+          <div className="absolute top-4 -left-9 z-10 w-32 -rotate-45 bg-[#1C1C1B] text-[#FAF9F7] text-[10px] font-sans font-bold uppercase tracking-wider text-center py-1 shadow-sm pointer-events-none">
+            Sold Out
           </div>
         )}
       </Link>

@@ -56,6 +56,41 @@ export const formatFullName = (first = '', mi = '', last = '') => {
 };
 
 export const StoreProvider = ({ children }) => {
+  // One-time cleanup of leftover DEMO discounts so the storefront starts clean
+  // until the owner creates real sales via Admin. Admin markdowns are stored only
+  // in the purgatory_products localStorage cache (updateProductSale never writes to
+  // Supabase), so stripping the sale fields here fully removes them; the Supabase
+  // merge then falls back to the un-discounted seed rows. Guarded by a version flag
+  // so genuine Admin edits made afterwards persist untouched.
+  const SALES_RESET_FLAG = 'purgatory_sales_reset_v1';
+  if (typeof window !== 'undefined' && !window.localStorage.getItem(SALES_RESET_FLAG)) {
+    try {
+      const rawProducts = window.localStorage.getItem('purgatory_products');
+      if (rawProducts) {
+        const list = JSON.parse(rawProducts);
+        if (Array.isArray(list)) {
+          const cleaned = list.map(p => {
+            if (!p) return p;
+            const base = Number(p.original_base_price || p.compare_at_price || p.price) || p.price;
+            return {
+              ...p,
+              price: base,
+              compare_at_price: null,
+              original_base_price: base,
+              on_sale: false,
+              discount_percent: 0,
+              sale_ends_at: null,
+            };
+          });
+          window.localStorage.setItem('purgatory_products', JSON.stringify(cleaned));
+        }
+      }
+    } catch (e) { /* ignore malformed cache */ }
+    // Also drop any persisted storewide / flash-sale config so nothing is discounted.
+    window.localStorage.removeItem('purgatory_sale_config');
+    window.localStorage.setItem(SALES_RESET_FLAG, '1');
+  }
+
   // Products and inventory with automatic version sync for real product images
   const [products, setProducts] = useState(() => {
     const CURRENT_VERSION = 'v6_broken_size_run_seeds';
@@ -194,6 +229,16 @@ export const StoreProvider = ({ children }) => {
 
   // Available Promotional Coupons Registry (can be customized via Admin)
   const [coupons, setCoupons] = useState(() => {
+    // One-time reset: purge the legacy demo vouchers seeded before launch
+    // (PURGATORY10 / FLAMES20 / VIP30 / DEADSTOCK50 / FLASH70 / SAMPLE90 and any
+    // test codes like YEAREND26). Real coupons created via Admin after this flag
+    // is set are preserved normally.
+    const COUPONS_RESET_FLAG = 'purgatory_coupons_reset_v2';
+    if (!localStorage.getItem(COUPONS_RESET_FLAG)) {
+      localStorage.removeItem('purgatory_coupons');
+      localStorage.setItem(COUPONS_RESET_FLAG, '1');
+      return DEFAULT_PROMO_CODES;
+    }
     const saved = localStorage.getItem('purgatory_coupons');
     if (saved) {
       try { return JSON.parse(saved); } catch (e) { /* ignore */ }
