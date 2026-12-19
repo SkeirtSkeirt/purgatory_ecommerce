@@ -283,6 +283,41 @@ USING (
 );
 
 -- ============================================================
+-- 4b. REALTIME PUBLICATION (live cross-device sync)
+--     StoreContext subscribes to postgres_changes on these tables.
+--     Without them in supabase_realtime the DB-change path is silent
+--     and cross-device sync degrades to ephemeral broadcast only.
+--     Idempotent: safe to re-run. Events are still filtered by RLS,
+--     so a buyer only receives changes to their own orders.
+-- ============================================================
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    CREATE PUBLICATION supabase_realtime;
+  END IF;
+END $$;
+
+ALTER TABLE public.products        REPLICA IDENTITY FULL;
+ALTER TABLE public.product_variants REPLICA IDENTITY FULL;
+ALTER TABLE public.orders          REPLICA IDENTITY FULL;
+ALTER TABLE public.order_items     REPLICA IDENTITY FULL;
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['products', 'product_variants', 'orders', 'order_items'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = t
+    ) THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', t);
+    END IF;
+  END LOOP;
+END $$;
+
+-- ============================================================
 -- 5. SUPABASE STORAGE BUCKET SETUP (PRODUCT IMAGES)
 -- ============================================================
 INSERT INTO storage.buckets (id, name, public) 
