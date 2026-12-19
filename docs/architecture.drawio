@@ -61,7 +61,7 @@
         <mxCell id="genlook" value="&#10024;  Genlook (AI)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#7C4F8C;fontSize=13;fontStyle=1;fontColor=#1A1918;" vertex="1" parent="1">
           <mxGeometry x="470" y="660" width="240" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="resend" value="&#9993;  Resend (Email)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#7C4F8C;fontSize=13;fontStyle=1;fontColor=#1A1918;" vertex="1" parent="1">
+        <mxCell id="resend" value="&#9993;  Supabase Auth (Gmail SMTP)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#7C4F8C;fontSize=13;fontStyle=1;fontColor=#1A1918;" vertex="1" parent="1">
           <mxGeometry x="800" y="660" width="250" height="70" as="geometry" />
         </mxCell>
 

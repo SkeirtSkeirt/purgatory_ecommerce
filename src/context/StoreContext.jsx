@@ -517,7 +517,7 @@ export const StoreProvider = ({ children }) => {
     };
   }, [applyIncomingSync]);
 
-  // --- CUSTOMER AUTHENTICATION METHODS (Supabase Auth + Resend SMTP Confirmation) ---
+  // --- CUSTOMER AUTHENTICATION METHODS (Supabase Auth + Gmail SMTP Confirmation) ---
   const signIn = async ({ email, password }) => {
     const cleanEmail = email.trim().toLowerCase();
 
@@ -534,7 +534,7 @@ export const StoreProvider = ({ children }) => {
           if (error.message.includes('Email not confirmed')) {
             return {
               success: false,
-              error: 'Please verify your email address. Check your inbox for the confirmation link sent via Resend.'
+              error: 'Please verify your email address. Check your inbox for the confirmation link we emailed you.'
             };
           }
           return { success: false, error: error.message };
@@ -693,7 +693,7 @@ export const StoreProvider = ({ children }) => {
       }
     }
 
-    // Fallback: Local accounts with authentic Resend email verification
+    // Fallback: Local accounts (no Supabase) with simulated verification
     const existing = accounts.find(acc => acc.email.toLowerCase() === cleanEmail);
     if (existing) {
       return { success: false, error: 'An account with this email is already registered.' };
@@ -718,12 +718,10 @@ export const StoreProvider = ({ children }) => {
       created_at: new Date().toISOString()
     };
 
-    // Dispatch authentic Resend confirmation email with 6-digit code
+    // Generate a verification code for the local fallback (no external email provider)
     const verificationCode = generateVerificationCode();
     let emailSent = false;
     let emailError = null;
-    let relayedToOwner = false;
-    let ownerEmail = null;
 
     try {
       const emailRes = await sendConfirmationEmail({
@@ -732,8 +730,6 @@ export const StoreProvider = ({ children }) => {
         fullName
       });
       emailSent = emailRes.success;
-      relayedToOwner = Boolean(emailRes.relayedToOwner);
-      ownerEmail = emailRes.ownerEmail;
       if (!emailRes.success) {
         emailError = emailRes.error;
       }
@@ -749,9 +745,7 @@ export const StoreProvider = ({ children }) => {
       verificationCode,
       pendingAccount: newAccount,
       emailSent,
-      emailError,
-      relayedToOwner,
-      ownerEmail
+      emailError
     };
   };
 
@@ -784,7 +778,7 @@ export const StoreProvider = ({ children }) => {
       }
     }
 
-    // Local / Resend code verification
+    // Local code verification
     if (expectedCode && enteredCode.trim() !== expectedCode.trim()) {
       return { success: false, error: 'Invalid verification code. Please check your email and try again.' };
     }

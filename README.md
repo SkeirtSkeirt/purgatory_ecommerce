@@ -22,7 +22,7 @@ Independent apparel brands often struggle with fragmented, slow, or overly compl
 - **Authentication:** Strict email/password login (`VITE_ADMIN_EMAIL` / `VITE_ADMIN_PASSWORD` or Supabase `profiles.role = 'admin'`) with session guard and logout confirmation.
 - **Executive Overview (`?tab=overview`):** 4 interactive Recharts visualizations (*Turnover Over Time*, *Sales by Division*, *Order Status Breakdown*, *Variant Inventory Levels*) linked to 3 shared filters (Date Range, Category, Order Status).
 - **Orders & Refunds (`?tab=orders`):** Full-row clickable order ledger, mobile card layout, 1-click stage advancement, and instant refunds that restore variant stock and trigger Stripe Test Mode refunds (`/api/refund-payment-intent`).
-- **Inventory Matrix (`?tab=inventory`):** Per-size stock steppers, low-stock alerts (`5 or fewer left`), and an **Add New Garment** modal supporting device image upload and URL previews.
+- **Inventory Matrix (`?tab=inventory`):** Per-size stock steppers, low-stock alerts (`5 or fewer left`), and full **product CRUD** — add, edit, and delete garments through a modal that uploads images from the device.
 - **Logistics & Dispatch (`?tab=logistics`):** 5-stage pipeline counters, courier fleet filter (`J&T Express PH`, `Flash Express`, `NinjaVan PH`), and dispatch queue.
 - **Promotions & Coupons (`?tab=promotions`):** Storewide/category flash sales (10%–90% OFF), custom voucher code manager, and per-garment markdowns with optional countdown timers (`15m`, `30m`, `1h`, `24h`).
 - **Data Export:** 1-click export of filtered order records to **XLSX**, **CSV**, **TSV**, and **XML**.
@@ -37,9 +37,18 @@ Independent apparel brands often struggle with fragmented, slow, or overly compl
 - **Charts & Analytics:** Recharts (`recharts`)
 - **Database, Auth & Real-Time:** Supabase (`@supabase/supabase-js` — Auth, Postgres, Realtime Broadcast & Postgres Changes), Browser `BroadcastChannel`, `localStorage` / `sessionStorage`
 - **Payments (Test Mode):** Stripe (`@stripe/stripe-js`, `@stripe/react-stripe-js`, Stripe PaymentIntents & Refunds API via Vercel `/api` serverless functions and Vite dev middleware)
-- **Email Dispatch:** Resend API / SMTP
+- **Email Verification:** Confirmation emails are delivered through **Gmail (SMTP)** configured on the project account; no third-party email API (e.g. Resend) is used.
 - **Data Export & Receipts:** `write-excel-file` (`.xlsx`), CSV / TSV / XML exporters, HTML5 Canvas (2x Retina PNG receipts)
 - **Hosting & Routing:** Vercel (`vercel.json` SPA rewrites + Serverless Functions)
+
+---
+
+## Privacy & Security Notes
+
+- **Server-side trust boundary.** Supabase Row-Level Security (RLS) enforces order ownership (`orders.user_id = auth.uid()`) and admin-only product/order mutations. The role cached on the client is a UI convenience, never an authorization grant.
+- **Payments are test-mode and server-keyed.** The Stripe `/api/create-payment-intent` function keeps the secret key server-side, hard-requires a `sk_test_` key, and enforces a minimum PHP 50.00 charge. It does **not** reprice from live stock, so the client-supplied total is trusted — a known demo limitation (see below).
+- **No credentials in browser cache.** Customer passwords are stripped before the active profile and registered-accounts lists are written to `localStorage`; only non-sensitive session fields stay cached for a smooth reload.
+- **Known demo limitations.** Test-mode payments with no Stripe webhooks; the server trusts the client-supplied cart total (no server-side re-pricing); and non-credential PII (name, address) is mirrored in per-origin `localStorage` to power the client-first, offline-capable sync model.
 
 ---
 
@@ -61,7 +70,6 @@ npm run build
 ```env
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-VITE_RESEND_API_KEY=your_resend_api_key
 VITE_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key
 STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
 

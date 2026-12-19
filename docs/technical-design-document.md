@@ -30,7 +30,7 @@ The product differentiator is an **AI Virtual Try-On (VTO)** fitting-room built 
 | Excel export | write-excel-file | Admin order/inventory export |
 | Auth / DB / Storage | Supabase (`@supabase/supabase-js`) | Customer accounts, product/order persistence, Storage for VTO |
 | Payments | Stripe (test mode) via `@stripe/stripe-js` + `@stripe/react-stripe-js` | PaymentIntent + Refund through Vercel serverless functions |
-| Email | Resend API | 6-digit verification codes |
+| Email | Supabase Auth (Gmail SMTP) | Account signup confirmation emails |
 | Try-On | `@genlook/api` | Called inside a Supabase Edge Function |
 | Hosting | Vercel | SPA rewrite + `/api` serverless functions |
 
@@ -46,7 +46,7 @@ Browser (React SPA, Vite)
   ├── Supabase client ──────────────► Supabase: auth, products/orders tables, Storage
   ├── Stripe Elements ──► /api/create-payment-intent ──► Stripe API (sk_test_)
   ├── Admin refund ─────► /api/refund-payment-intent ─► Stripe API (sk_test_)
-  ├── Email verify ─────► Resend API (dev proxied via /api/resend/emails)
+  ├── Email verify ─────► Supabase Auth (Gmail SMTP)
   └── Virtual Try-On ───► Supabase Edge Function /try-on ─► Genlook API ─► Storage URL
                                    ▲
 Vercel: serves dist/ (SPA rewrite) + api/ serverless functions
@@ -155,7 +155,7 @@ Two independent systems — a change to one never touches the other.
    - Server validates `STRIPE_SECRET_KEY` starts with `sk_test_`, enforces **minimum PHP 50.00** (`amountInCentavos >= 5000`), creates a PaymentIntent with `automatic_payment_methods`, returns `{ clientSecret, paymentIntentId }`.
 3. Stripe Elements confirms the payment client-side (test cards only).
 4. On success, StoreContext creates the order, **decrements variant stock** in state + `purgatory_stock_overrides` + broadcast, persists the order, and routes to `/receipt/:orderId`.
-5. Confirmation email dispatched via Resend.
+5. Confirmation email dispatched via Supabase Auth (Gmail SMTP).
 
 **Refund & restock (admin):** `AdminOrdersTab` opens a styled confirmation modal (no native `confirm()`), then `refundOrder(id)` calls `POST /api/refund-payment-intent` (full refund of `paymentIntentId`), flips order to `refunded`, and **restores variant stock**.
 
@@ -184,7 +184,7 @@ Two independent systems — a change to one never touches the other.
 
 ## 10. Auth, Accounts & Admin Security
 
-- **Customer auth:** Supabase-backed accounts with email verification via Resend (6-digit code, 15-min validity). Registration rate-limited (`src/lib/rateLimiter.js`). Sandbox fallback relays the code to the account-owner email when the Resend domain isn't verified.
+- **Customer auth:** Supabase-backed accounts with email confirmation sent through **Gmail SMTP** (Supabase Auth). Registration rate-limited (`src/lib/rateLimiter.js`). A local, Supabase-less fallback generates a 6-digit code and logs it to the console (no external email provider).
 - **Routes:** `/login` `/signin`, `/register` `/signup`, `/orders` (account history).
 - **Admin isolation (security-by-obscurity + gate):**
   - `/admin` is a **honeypot → 404**. Real entry is **`/ops-portal`** → `AdminSecurityGate` (passcode) → `ProtectedAdminRoute` session guard → `AdminPortalLayout` → `/ops-portal/dashboard`.
@@ -240,7 +240,6 @@ Two hardcoded palettes (Tailwind theme tokens do **not** match spec, so hex valu
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Supabase client | public |
 | `STRIPE_SECRET_KEY` | serverless only | **test mode** `sk_test_…`; never exposed to client |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe Elements | public |
-| `VITE_RESEND_API_KEY`, `VITE_RESEND_FROM` | email verification | dev proxies via `/api/resend/emails` |
 | Genlook key | Edge Function secret | set via Supabase, not the SPA |
 
 **Local dev:** `npm run dev` (Vite). Beware multiple dev servers on different ports (e.g. :3000 vs :3001) both watching the same files — verify which one the browser is on before concluding a change "didn't apply."
@@ -253,7 +252,7 @@ Two hardcoded palettes (Tailwind theme tokens do **not** match spec, so hex valu
 - **Client-authoritative commerce.** Prices, stock, coupons, and discounts live in `localStorage` and can be tampered with. Server does not re-validate cart totals. Fine for demo; production must recompute on the server.
 - **Secrets are correctly server-side** (Stripe key in functions, Genlook key in Edge Function). `VITE_*` keys are public by design.
 - **Admin gate is obscurity + a client passcode**, not a real backend auth boundary. Anyone with the URL can reach the gate; treat the portal as non-hardened.
-- **Resend sandbox** can only email the verified owner address unless a custom domain is verified (relay fallback handles this).
+- **Email delivery** relies on Supabase Auth's SMTP (Gmail); make sure the sender/domain is authorized so confirmation mail doesn't land in spam.
 - **VTO cost/latency:** each render consumes Genlook credits; results are cached to avoid re-spending.
 
 ---
@@ -275,7 +274,7 @@ Tell it as a story: *"This is what a first-time customer experiences."*
 4. **Cart** — add to cart, open **CartDrawer**, show quantity/size editing and the promo-code field (mention you can add real coupons in Admin).
 5. **Checkout** — proceed, fill shipping, pay with the test card; show the PaymentIntent flow resolving.
 6. **Receipt + Orders** — land on `/receipt/:orderId`, then `/orders`; open **Consignment Tracking** to show the live-courier timeline.
-7. *(Optional)* **Register** — show the Resend verification code step (mention the sandbox relay if demoing to a non-owner email).
+7. *(Optional)* **Register** — show the Supabase email-confirmation step (code/link delivered via Gmail SMTP).
 
 ### 15.3 Operator / Admin POV script (the back office)
 Switch windows: *"Now the same order from the owner's side."*
@@ -313,7 +312,7 @@ src/context/AuthContext.jsx         customer auth/session
 src/lib/pricing.js                  discount engine, coupons, currency/countdown formatting
 src/lib/supabase.js                 Supabase client + image URL resolution
 src/lib/stripe.js                   Stripe client setup
-src/lib/emailService.js             Resend verification emails
+src/lib/emailService.js             verification code utility (local fallback)
 src/lib/tracking.js                 deterministic courier/tracking timeline
 src/lib/rateLimiter.js              registration throttling
 src/lib/sizeSkewEngine.js           broken size-run detection (admin)

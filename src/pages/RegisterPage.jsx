@@ -148,11 +148,7 @@ export default function RegisterPage() {
         if (res.isSupabaseAuth) {
           setSuccessMsg(`Confirmation email dispatched directly to ${signUpData.email}! Check your inbox for your confirmation code.`);
         } else if (res.emailSent) {
-          if (res.relayedToOwner) {
-            setSuccessMsg(`Resend Sandbox Notice: Code was sent to account owner (${res.ownerEmail}) because custom domain is not yet verified.`);
-          } else {
-            setSuccessMsg(`Confirmation code sent to ${signUpData.email}! Please enter the code to activate your account.`);
-          }
+          setSuccessMsg(`Confirmation code sent to ${signUpData.email}! Please enter the code to activate your account.`);
         } else {
           setErrorMsg(res.emailError || 'Failed to dispatch confirmation email to your address.');
         }
