@@ -199,7 +199,7 @@ export default function AdminOrdersTab({
                         >
                           <td className="h-12 px-2 border-b overflow-hidden" style={{ borderColor: LINE }}>
                             <span className="block font-semibold tabular-nums truncate" style={{ color: INK }}>
-                              {order.id.slice(0, 8)}
+                              {order.id}
                             </span>
                             <span className="block text-[10px] tabular-nums mt-0.5" style={{ color: META }}>
                               {units} units
