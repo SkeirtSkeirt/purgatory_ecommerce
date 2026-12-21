@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { formatCurrency } from '../../lib/pricing';
 
 // Ledger palette
-const CANVAS = '#F5F3EE';
+const CANVAS = '#FAF9F7';
 const PANEL = '#EBE8E1';
 const INK = '#1A1918';
 const META = '#6E6A63';
@@ -29,7 +29,6 @@ export default function AdminInventoryTab({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'low' | 'out_of_stock'
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -81,13 +80,6 @@ export default function AdminInventoryTab({
   const filteredProducts = useMemo(() => {
     return products.filter(p => {
       if (categoryFilter !== 'All' && p.category !== categoryFilter) return false;
-      if (statusFilter === 'low') {
-        const hasLowStock = p.variants?.some(v => v.stock_count <= 5 && v.stock_count > 0);
-        if (!hasLowStock) return false;
-      } else if (statusFilter === 'out_of_stock') {
-        const isOutOfStock = p.variants?.every(v => v.stock_count === 0);
-        if (!isOutOfStock) return false;
-      }
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
         const nameMatch = p.name?.toLowerCase().includes(query);
@@ -97,7 +89,7 @@ export default function AdminInventoryTab({
       }
       return true;
     });
-  }, [products, categoryFilter, statusFilter, searchQuery]);
+  }, [products, categoryFilter, searchQuery]);
 
   // Global size columns across the visible catalogue
   const sizeColumns = useMemo(() => {
@@ -231,31 +223,6 @@ export default function AdminInventoryTab({
           <span className="mx-2" style={{ color: LINE }}>|</span>
           <span className="font-bold" style={{ color: TERRA }}>{stats.outSizes}</span> sizes out
         </span>
-
-        <div className="flex items-center border ml-auto" style={{ borderColor: LINE }}>
-          {[
-            { key: 'All', label: 'All' },
-            { key: 'low', label: 'Low' },
-            { key: 'out_of_stock', label: 'Sold Out' }
-          ].map(f => {
-            const isActive = statusFilter === f.key;
-            return (
-              <button
-                key={f.key}
-                type="button"
-                onClick={() => setStatusFilter(f.key)}
-                className="h-7 px-3 text-[10px] font-bold uppercase tracking-wider cursor-pointer border-r last:border-r-0 transition-colors"
-                style={{
-                  borderColor: LINE,
-                  backgroundColor: isActive ? INK : 'transparent',
-                  color: isActive ? CANVAS : META
-                }}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
 
         <select
           value={categoryFilter}

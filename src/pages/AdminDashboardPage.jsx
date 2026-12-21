@@ -15,7 +15,7 @@ import AdminPromotionsTab from '../components/admin/AdminPromotionsTab';
 
 // Ledger palette tokens (shared by admin child components)
 export const OPS = {
-  canvas: '#F5F3EE',
+  canvas: '#FAF9F7',
   panel: '#EBE8E1',
   ink: '#1A1918',
   meta: '#6E6A63',

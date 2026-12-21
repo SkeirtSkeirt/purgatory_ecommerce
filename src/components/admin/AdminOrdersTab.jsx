@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { formatCurrency } from '../../lib/pricing';
 
 // Ledger palette
-const CANVAS = '#F5F3EE';
+const CANVAS = '#FAF9F7';
 const PANEL = '#EBE8E1';
 const INK = '#1A1918';
 const META = '#6E6A63';
@@ -212,8 +212,8 @@ export default function AdminOrdersTab({
                             <span className="block font-semibold truncate" style={{ color: INK }}>{order.customer_name}</span>
                             <span className="block text-[10px] truncate" style={{ color: META }}>{order.customer_email}</span>
                           </td>
-                          <td className="h-12 px-2 border-b">
-                            <span className="inline-flex items-center justify-center text-[10px] uppercase font-bold border px-1 py-0.5 w-[52px]" style={{ borderColor: LINE, color: INK }}>
+                          <td className="h-12 px-2 border-b text-center">
+                            <span className="inline-flex items-center justify-center text-[10px] uppercase font-bold border px-1.5 py-0.5 whitespace-nowrap min-w-[84px]" style={{ borderColor: LINE, color: INK }}>
                               {order.payment_method}
                             </span>
                           </td>
@@ -223,7 +223,7 @@ export default function AdminOrdersTab({
                           <td className="h-12 px-2 border-b" style={{ borderColor: LINE }}>
                             <StatusDot status={order.status} />
                           </td>
-                          <td className="h-12 px-2 border-b" style={{ borderColor: LINE }} onClick={(e) => e.stopPropagation()}>
+                          <td className="h-12 px-2 border-b text-center" style={{ borderColor: LINE }} onClick={(e) => e.stopPropagation()}>
                             {!isRefunded && nextAction ? (
                               <button
                                 type="button"

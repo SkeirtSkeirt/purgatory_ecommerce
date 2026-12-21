@@ -92,9 +92,9 @@ export default function AdminPortalLayout() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row font-sans selection:bg-[#1A1918] selection:text-[#F5F3EE]" style={{ backgroundColor: '#F5F3EE', color: '#1A1918' }}>
+    <div className="min-h-screen flex flex-col lg:flex-row font-sans selection:bg-[#1A1918] selection:text-[#F5F3EE]" style={{ backgroundColor: '#FAF9F7', color: '#1A1918' }}>
       {/* 1. MOBILE TOP NAVIGATION BAR */}
-      <header className="lg:hidden sticky top-0 z-40 backdrop-blur-md border-b px-4 h-16 flex items-center justify-between gap-3" style={{ backgroundColor: 'rgba(245,243,238,0.95)', borderColor: '#D6D2C9', color: '#1A1918' }}>
+      <header className="lg:hidden sticky top-0 z-40 backdrop-blur-md border-b px-4 h-16 flex items-center justify-between gap-3" style={{ backgroundColor: 'rgba(250,249,247,0.95)', borderColor: '#D6D2C9', color: '#1A1918' }}>
         <div className="flex items-center gap-2.5">
           <button
             type="button"

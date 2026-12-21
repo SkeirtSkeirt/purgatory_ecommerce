@@ -3,7 +3,7 @@ import { getOrderTrackingMeta, TRACKING_STEPS } from '../../lib/tracking';
 import { formatCurrency } from '../../lib/pricing';
 
 // Ledger palette
-const CANVAS = '#F5F3EE';
+const CANVAS = '#FAF9F7';
 const PANEL = '#EBE8E1';
 const INK = '#1A1918';
 const META = '#6E6A63';
@@ -178,14 +178,14 @@ export default function AdminLogisticsTab({
                   </div>
 
                   {/* Current hub */}
-                  <div className="lg:w-48 shrink-0 min-w-0">
+                  <div className="lg:w-48 shrink-0 min-w-0 text-center">
                     <span className="block text-[10px] uppercase tracking-wider font-semibold" style={{ color: META }}>
                       Current hub
                     </span>
                     <span className="block text-xs font-medium truncate mt-0.5" style={{ color: INK }}>
                       {meta.currentLocation}
                     </span>
-                    <span className="flex items-center gap-1.5 text-[11px] capitalize mt-0.5" style={{ color: META }}>
+                    <span className="inline-flex items-center justify-center gap-1.5 text-[11px] capitalize mt-0.5" style={{ color: META }}>
                       <span
                         className="w-1.5 h-1.5 shrink-0"
                         style={{ backgroundColor: STAGE_DOT[order.status] || LINE }}
@@ -195,7 +195,7 @@ export default function AdminLogisticsTab({
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0 lg:justify-end">
+                  <div className="flex flex-wrap items-center justify-center gap-2 shrink-0 lg:w-64 lg:justify-end">
                     {action && (
                       <button
                         type="button"

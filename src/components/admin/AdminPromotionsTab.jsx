@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { formatCurrency, calculateEffectiveProductPrice, formatCountdown } from '../../lib/pricing';
 
 // Ledger palette
-const CANVAS = '#F5F3EE';
+const CANVAS = '#FAF9F7';
 const PANEL = '#EBE8E1';
 const INK = '#1A1918';
 const META = '#6E6A63';
