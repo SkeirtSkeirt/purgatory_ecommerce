@@ -228,3 +228,13 @@
   }
   .vto-flame-lick { opacity: 0; }
 }
+
+/* Admin ledger zoom: only at md+ to avoid mobile overflow */
+.admin-zoom {
+  zoom: 1;
+}
+@media (min-width: 768px) {
+  .admin-zoom {
+    zoom: 1.1;
+  }
+}

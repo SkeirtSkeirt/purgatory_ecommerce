@@ -330,7 +330,8 @@ export default function AdminPromotionsTab({
             title="Garment Markdowns"
             note={`${onSaleProducts.length} of ${products.length} on sale`}
           />
-          <table className="w-full text-left text-xs border-collapse table-fixed">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-xs border-collapse table-fixed">
             <thead>
               <tr style={{ backgroundColor: PANEL }}>
                 {['Garment', 'Base', 'Now', 'Set %', 'Flash timer', 'State'].map((h, i) => (
@@ -450,6 +451,7 @@ export default function AdminPromotionsTab({
                 })}
               </tbody>
           </table>
+          </div>
         </section>
 
         {/* Coupon ledger */}

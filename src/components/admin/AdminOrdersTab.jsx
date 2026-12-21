@@ -170,7 +170,7 @@ export default function AdminOrdersTab({
                     {['Order', 'Date', 'Customer', 'Payment', 'Total', 'Status', 'Advance', ''].map((h, i) => (
                       <th
                         key={i}
-                        className={`h-12 px-2 text-[10px] uppercase tracking-wider font-bold border-b ${i === 6 ? '' : 'text-left'} ${i === 7 ? 'text-right' : ''}`}
+                        className={`h-12 px-2 text-[10px] uppercase tracking-wider font-bold border-b ${i === 6 ? 'text-center' : 'text-left'} ${i === 7 ? 'text-right' : ''}`}
                         style={{ color: META, borderColor: LINE, width: [12,12,20,10,12,14,14,6][i] + '%' }}
                       >
                         {h}

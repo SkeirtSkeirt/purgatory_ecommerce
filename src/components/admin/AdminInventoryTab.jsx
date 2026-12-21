@@ -256,8 +256,8 @@ export default function AdminInventoryTab({
       </div>
 
       {/* 2. Per-size matrix ledger */}
-      <div className="border" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
-        <table className="w-full text-left text-xs border-collapse">
+      <div className="border overflow-x-auto" style={{ borderColor: LINE, backgroundColor: CANVAS }}>
+        <table className="w-full min-w-[640px] text-left text-xs border-collapse">
           <thead>
             <tr style={{ backgroundColor: PANEL }}>
               <th className="h-12 px-4 text-[10px] uppercase tracking-wider font-bold border-b" style={{ color: META, borderColor: LINE }}>

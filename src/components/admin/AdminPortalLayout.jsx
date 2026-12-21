@@ -353,10 +353,10 @@ export default function AdminPortalLayout() {
       )}
 
       {/* 4. MAIN OPERATIONAL CANVAS (Fluid Full-Width Responsive Area) */}
-      <main className="flex-1 min-w-0 flex flex-col" style={{ backgroundColor: '#F5F3EE', color: '#1A1918' }}>
+      <main className="flex-1 min-w-0 flex flex-col" style={{ backgroundColor: '#FAF9F7', color: '#1A1918' }}>
         {/* Critical Low-Stock Warning Banner */}
         {lowStockVariants.length > 0 && (
-          <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ zoom: 1.1 }}>
+          <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 admin-zoom">
             <div
               className="border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               style={{ borderColor: '#D6D2C9', borderLeft: '3px solid #9A6715', backgroundColor: '#F5F3EE' }}

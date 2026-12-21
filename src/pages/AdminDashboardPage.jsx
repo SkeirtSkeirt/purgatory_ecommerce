@@ -328,7 +328,7 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10" style={{ zoom: 1.1 }}>
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10 admin-zoom">
       {/* Tab views */}
       <div className="mt-3">
         {currentTab === 'overview' && (
